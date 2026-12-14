@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agency Portal — Instagram Grid, Research & Approvals</title>
-<script src="config.js?v=20261214-2"></script>
+<script src="config.js?v=20261214-3"></script>
 <style>
 :root{--bg:#f6f6f4;--surface:#fff;--surface2:#efefec;--text:#1c1c1a;--muted:#6b6b66;--border:#e3e3de;--accent:#6c4bd8;--accent-text:#fff;--red:#d92d20;--amber:#b54708;--green:#067647;--blue:#175cd3;--shadow:0 10px 30px rgba(0,0,0,.12);--radius:14px}
 [data-theme="dark"]{--bg:#191919;--surface:#242424;--surface2:#2e2e2e;--text:#f2f2f0;--muted:#a3a39d;--border:#3a3a3a;--accent:#8b6ff0;--shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -102,6 +102,17 @@ th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04
 .backend.live{color:var(--green)}
 details summary{cursor:pointer;font-weight:700}
 h1{font-size:24px;margin-bottom:4px} h2{font-size:18px;margin-bottom:10px} h3{font-size:15px;margin:14px 0 8px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-head{font-size:12px;font-weight:700;color:var(--muted);text-align:center;padding:4px}
+.cal-cell{min-height:104px;border:1px solid var(--border);border-radius:11px;padding:7px;background:var(--surface);cursor:pointer}
+.cal-cell:hover{border-color:var(--muted)}
+.cal-cell.other{opacity:.42}
+.cal-cell.today{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.cal-day{font-weight:800;font-size:13px;margin-bottom:5px}
+.cal-chip{display:block;width:100%;text-align:left;border:none;color:#fff;font-size:11px;font-weight:700;border-radius:7px;padding:4px 6px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid .full{grid-column:1/-1}
+@media(max-width:820px){.cal-cell{min-height:74px;padding:4px}.cal-chip{font-size:10px}.form-grid{grid-template-columns:1fr}}
 @media(max-width:820px){.sidebar{display:none}.sidebar.open{display:flex;position:fixed;z-index:70;box-shadow:var(--shadow)}.main{padding:14px 12px 50px}.tile .tile-title{font-size:11px;padding:7px}}
 </style>
 </head>
@@ -125,13 +136,13 @@ CFG.supabaseKey = CFG.supabasePublishableKey || CFG.supabaseAnonKey || "";
 const BACKEND_ON = !!(CFG.supabaseUrl && CFG.supabaseKey);
 const params = new URLSearchParams(location.search);
 const IS_ADMIN = params.get("role") === "admin";
-const STATUSES = ["Drafting","Needs Approval","To Be Addressed","Approved","Published"];
-const STATUS_COLORS = {"Drafting":"#98a2b3","Needs Approval":"#f79009","To Be Addressed":"#d92d20","Approved":"#12b76a","Published":"#175cd3"};
+const STATUSES = ["Drafting","Needs Approval","To Be Addressed","Approved","Scheduled","Published"];
+const STATUS_COLORS = {"Drafting":"#98a2b3","Needs Approval":"#f79009","To Be Addressed":"#d92d20","Approved":"#12b76a","Scheduled":"#6941c6","Published":"#175cd3"};
 const NICHES = ["Fitness Coaching","Skincare & Beauty","Real Estate","Cafes & Restaurants"];
 let S = {clients:[], notifications:[]};   // shared state
 let R = {niches:{}};                      // research data
 let ui = {view: IS_ADMIN ? "overview" : "client", tab:"grid", clientId: params.get("client") || null,
-          filter:"All", aspect:"1:1", search:"", openPost:null, dragId:null};
+          filter:"All", aspect:"1:1", search:"", openPost:null, dragId:null, calCursor:null, calAll:false, editPostId:null, editClientId:null};
 let lastRemoteUpdate = null, saveTimer = null;
 
 const $ = id => document.getElementById(id);
@@ -221,7 +232,7 @@ function renderTopbar(){
   $("topbar").innerHTML = `
     ${IS_ADMIN?`<button onclick="document.getElementById('sidebar').classList.toggle('open')" aria-label="Menu">☰</button>`:""}
     <nav class="tabs">
-      ${[["grid","Grid Preview"],["research","Market Research"],["hooks","Hook & Hashtag Bank"]].map(([k,l])=>
+      ${(IS_ADMIN?[["calendar","📅 Calendar"],["grid","Grid Preview"],["research","Market Research"],["hooks","Hook & Hashtag Bank"]]:[["grid","Grid Preview"],["research","Market Research"],["hooks","Hook & Hashtag Bank"]]).map(([k,l])=>
         `<button class="${ui.tab===k&&ui.view==="client"?"active":""}" onclick="goTab('${k}')">${l}</button>`).join("")}
     </nav>
     <div class="spacer"></div>
@@ -236,12 +247,13 @@ function renderApp(){
   if(IS_ADMIN && ui.view==="overview") return renderOverview();
   const c = client();
   if(!c){ $("app").innerHTML = `<div class="card"><h1>No clients yet</h1><p class="muted">Add your first client to get started.</p></div>`; return; }
+  if(ui.tab==="calendar" && IS_ADMIN) return renderCalendar();
   if(ui.tab==="research") return renderResearch(c);
   if(ui.tab==="hooks") return renderHooks(c);
   renderGrid(c);
 }
 function approvalPct(c){
-  const done = c.posts.filter(p=>["Approved","Published"].includes(p.status)).length;
+  const done = c.posts.filter(p=>["Approved","Scheduled","Published"].includes(p.status)).length;
   return c.posts.length ? Math.round(done/c.posts.length*100) : 0;
 }
 function daysUntil(iso){ return (new Date(iso) - Date.now())/864e5; }
@@ -322,6 +334,7 @@ function renderGrid(c){
     <div class="row" style="margin:16px 0 10px">
       <div class="chips">${filters.map(f=>`<button class="chip ${ui.filter===f?"active":""}" onclick="setFilter('${f}')">${f}</button>`).join("")}</div>
       <div class="spacer"></div>
+      ${IS_ADMIN?`<button class="primary" onclick="openPostEditor(null,\'\')">＋ New Post</button>`:""}
       <button onclick="toggleAspect()">${ui.aspect==="1:1"?"▦ 1:1 Square":"▯ 4:5 Portrait"}</button>
     </div>
     <p class="small-text muted" style="margin-bottom:6px"><b>Brand colour balance</b> across the top 9 posts</p>
@@ -332,7 +345,7 @@ function renderGrid(c){
   tickCountdown();
 }
 function tileHTML(c,p){
-  const grad = `linear-gradient(140deg, ${(p.colors&&p.colors[0])||"#888"}, ${(p.colors&&p.colors[1])||"#444"})`;
+  const grad = p.mediaUrl ? `url("${String(p.mediaUrl).replace(/["')]/g,"")}") center/cover` : `linear-gradient(140deg, ${(p.colors&&p.colors[0])||"#888"}, ${(p.colors&&p.colors[1])||"#444"})`;
   return `<button class="tile ${ui.aspect==="4:5"?"portrait":""}" style="background:${grad}"
     ${IS_ADMIN?`draggable="true" ondragstart="dragStart(event,'${p.id}')" ondragover="event.preventDefault()" ondrop="dropOn(event,'${p.id}')" ondragend="this.classList.remove('dragging')"`:""}
     onclick="openPost('${p.id}')">
@@ -409,7 +422,7 @@ function renderHooks(c){
 function openPost(postId){
   const c = client(); const p = c.posts.find(x=>x.id===postId); if(!p) return;
   ui.openPost = postId;
-  const grad = `linear-gradient(140deg, ${(p.colors&&p.colors[0])||"#888"}, ${(p.colors&&p.colors[1])||"#444"})`;
+  const grad = p.mediaUrl ? `url("${String(p.mediaUrl).replace(/["')]/g,"")}") center/cover` : `linear-gradient(140deg, ${(p.colors&&p.colors[0])||"#888"}, ${(p.colors&&p.colors[1])||"#444"})`;
   const cutoff = p.caption.length > 125 ? esc(p.caption.slice(0,125)) + "… <b>more</b>" : esc(p.caption);
   $("modal-root").innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()">
    <div class="modal" role="dialog" aria-label="Post preview">
@@ -573,6 +586,133 @@ function deleteClient(){
   save(); render(); toast("Client deleted");
 }
 document.addEventListener("keydown", e=>{ if(e.key==="Escape"){ closeModal(); closeDrawer(); } });
+/* ---------- content calendar editor (admin) ---------- */
+function isoDate(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function calPosts(){
+  const list = ui.calAll ? S.clients : [client()];
+  return list.flatMap(c => (c.posts||[]).map(p => ({c,p})));
+}
+function renderCalendar(){
+  const now = new Date();
+  if(!ui.calCursor) ui.calCursor = now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+  const [y,m] = ui.calCursor.split("-").map(Number);
+  const first = new Date(y, m-1, 1);
+  const start = new Date(y, m-1, 1 - first.getDay());
+  const monthName = first.toLocaleString(undefined,{month:"long",year:"numeric"});
+  const todayIso = isoDate(now);
+  const all = calPosts();
+  let cells = "";
+  for(let i=0;i<42;i++){
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate()+i);
+    const iso = isoDate(d);
+    const dayPosts = all.filter(x=>x.p.date===iso).sort((a,b)=>(a.p.time||"").localeCompare(b.p.time||""));
+    cells += `<div class="cal-cell ${d.getMonth()!==m-1?"other":""} ${iso===todayIso?"today":""}"
+      onclick="openPostEditor(null,'${iso}')" ondragover="event.preventDefault()" ondrop="calDrop(event,'${iso}')">
+      <div class="cal-day">${d.getDate()}</div>
+      ${dayPosts.map(({c,p})=>`<button class="cal-chip" draggable="true" style="background:${STATUS_COLORS[p.status]||"#888"}"
+        ondragstart="calDragStart(event,'${c.id}','${p.id}')"
+        onclick="event.stopPropagation();openPostEditor('${p.id}','${iso}','${c.id}')"
+        title="${esc(c.name)} · ${esc(p.status)}">${p.time?esc(p.time)+" ":""}${ui.calAll?esc(c.initials)+" · ":""}${esc(p.title)}</button>`).join("")}
+    </div>`;
+  }
+  const upcoming = all.filter(x=>x.p.date>=todayIso && x.p.status!=="Published")
+    .sort((a,b)=>(a.p.date+(a.p.time||"")).localeCompare(b.p.date+(b.p.time||""))).slice(0,12);
+  $("app").innerHTML = `
+    <div class="row" style="justify-content:space-between"><div>
+      <h1>Content Calendar</h1>
+      <p class="muted">${ui.calAll?"All clients":esc(client().name)} · click a date to add a post, click a post to edit, drag a post to reschedule.</p></div>
+      <button class="primary" onclick="openPostEditor(null,'${todayIso}')">＋ New Post</button></div>
+    <div class="card" style="margin-top:14px">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px">
+        <div class="row"><button onclick="calMove(-1)">← Prev</button><b style="font-size:17px">${monthName}</b>
+        <button onclick="calMove(1)">Next →</button><button onclick="calToday()">Today</button></div>
+        <label class="row small-text" style="gap:6px"><input type="checkbox" style="width:auto" ${ui.calAll?"checked":""}
+          onchange="ui.calAll=this.checked;render()"> Show all clients</label>
+      </div>
+      <div class="cal">${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>`<div class="cal-head">${d}</div>`).join("")}${cells}</div>
+      <div class="legend">${STATUSES.map(s=>`<span><span class="dot" style="background:${STATUS_COLORS[s]}"></span>${s}</span>`).join("")}</div>
+    </div>
+    <div class="card"><h2>Upcoming queue</h2>
+      ${upcoming.length ? upcoming.map(({c,p})=>`<div class="copy-item">
+        <span><b>${esc(p.date)}${p.time?" "+esc(p.time):""}</b> · ${esc(c.name)}<br>${esc(p.title)}
+        <span class="badge" style="color:${STATUS_COLORS[p.status]}">● ${esc(p.status)}</span> <span class="badge">${esc(p.format)}</span></span>
+        <button class="small" onclick="openPostEditor('${p.id}','${p.date}','${c.id}')">Edit</button></div>`).join("")
+        : '<p class="muted">Nothing upcoming. Click a date above to plan your first post.</p>'}
+    </div>`;
+}
+function calMove(delta){
+  const [y,m] = ui.calCursor.split("-").map(Number);
+  const d = new Date(y, m-1+delta, 1);
+  ui.calCursor = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); render();
+}
+function calToday(){ ui.calCursor = null; render(); }
+function calDragStart(ev, clientId, postId){ ui.dragId = postId; ui.editClientId = clientId; ev.stopPropagation(); }
+function calDrop(ev, iso){
+  ev.preventDefault(); ev.stopPropagation();
+  const c = S.clients.find(x=>x.id===ui.editClientId) || client();
+  const p = (c.posts||[]).find(x=>x.id===ui.dragId); if(!p) return;
+  p.date = iso; save(); render(); toast("Rescheduled to " + iso);
+}
+function openPostEditor(postId, dateIso, clientId){
+  const c = S.clients.find(x=>x.id===(clientId||ui.clientId)) || client();
+  const p = postId ? (c.posts||[]).find(x=>x.id===postId) : null;
+  ui.editPostId = postId; ui.editClientId = c.id; ui.openPost = "editor";
+  const v = (k,def) => esc(p && p[k] != null ? p[k] : (def||""));
+  $("modal-root").innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">${p?"Edit post":"New post"}</h2>
+    <button onclick="closeModal()">✕ Close</button></div>
+    <div class="form-grid" style="margin-top:14px">
+      <label>Client<select id="ed-client">${S.clients.map(x=>`<option value="${x.id}" ${x.id===c.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
+      <label>Format<select id="ed-format">${["Reel","Carousel","Photo"].map(f=>`<option ${p&&p.format===f?"selected":""}>${f}</option>`).join("")}</select></label>
+      <label class="full">Title / hook<input id="ed-title" value="${v("title")}" placeholder="e.g. 3 mistakes killing your reach"></label>
+      <label class="full">Caption<textarea id="ed-caption" placeholder="Write the caption, hashtags included…">${v("caption")}</textarea></label>
+      <label>Date<input type="date" id="ed-date" value="${v("date",dateIso||isoDate(new Date()))}"></label>
+      <label>Time<input type="time" id="ed-time" value="${v("time","09:00")}"></label>
+      <label>Status<select id="ed-status">${STATUSES.map(s=>`<option ${p&&p.status===s?"selected":""}>${s}</option>`).join("")}</select></label>
+      <label>Content pillar<input id="ed-pillar" value="${v("pillar")}" placeholder="e.g. Education, Social proof, Offer"></label>
+      <label class="full">Photo / video link (optional)<input id="ed-media" value="${v("mediaUrl")}" placeholder="Paste an image link — it will show on the grid tile"></label>
+      <label class="full">Notes for you / the client<textarea id="ed-notes" placeholder="Shoot notes, Canva link, approval notes…">${v("notes")}</textarea></label>
+      <label class="row" style="gap:6px"><input type="checkbox" id="ed-pinned" style="width:auto" ${p&&p.pinned?"checked":""}> Pinned post</label>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" onclick="savePostEditor()">${p?"Save changes":"Add post"}</button>
+      ${p?`<button onclick="duplicatePost()">Duplicate</button>
+      <button class="danger" onclick="deleteEditedPost()">Delete post</button>`:""}
+      <button onclick="closeModal()">Cancel</button>
+    </div>
+    <p class="small-text muted" style="margin-top:10px">Saving updates the calendar, grid preview and client approval view at once${BACKEND_ON?" — and syncs to every device":" (demo mode: this browser only)"}.</p>
+  </div></div>`;
+}
+function savePostEditor(){
+  const title = $("ed-title").value.trim(); if(!title){ toast("Give the post a title first"); return; }
+  const target = S.clients.find(x=>x.id===$("ed-client").value) || client();
+  const source = S.clients.find(x=>x.id===ui.editClientId);
+  let p = ui.editPostId && source ? (source.posts||[]).find(x=>x.id===ui.editPostId) : null;
+  if(p && source.id !== target.id){ source.posts = source.posts.filter(x=>x.id!==p.id); target.posts = target.posts||[]; target.posts.unshift(p); }
+  if(!p){ p = {id:"p"+Date.now(), feedback:[], colors:(target.brandColors||["#888","#444"]).slice(0,2)};
+    target.posts = target.posts||[]; target.posts.unshift(p); }
+  Object.assign(p, {title, caption:$("ed-caption").value.trim(), format:$("ed-format").value,
+    date:$("ed-date").value, time:$("ed-time").value, status:$("ed-status").value,
+    pillar:$("ed-pillar").value.trim(), mediaUrl:$("ed-media").value.trim(),
+    notes:$("ed-notes").value.trim(), pinned:$("ed-pinned").checked});
+  ui.clientId = target.id;
+  if(p.date) ui.calCursor = p.date.slice(0,7);
+  save(); closeModal(); render(); toast("Post saved ✓");
+}
+function duplicatePost(){
+  const c = S.clients.find(x=>x.id===ui.editClientId) || client();
+  const p = (c.posts||[]).find(x=>x.id===ui.editPostId); if(!p) return;
+  const copy = JSON.parse(JSON.stringify(p));
+  copy.id = "p"+Date.now(); copy.title = p.title + " (copy)"; copy.status = "Drafting"; copy.feedback = [];
+  c.posts.unshift(copy); save(); closeModal(); render(); toast("Duplicated as a draft");
+}
+function deleteEditedPost(){
+  const c = S.clients.find(x=>x.id===ui.editClientId) || client();
+  const p = (c.posts||[]).find(x=>x.id===ui.editPostId); if(!p) return;
+  if(!confirm(`Delete "${p.title}"? This cannot be undone.`)) return;
+  c.posts = c.posts.filter(x=>x.id!==p.id); save(); closeModal(); render(); toast("Post deleted");
+}
+
 init();
 </script>
 </body>

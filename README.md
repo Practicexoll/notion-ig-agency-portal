@@ -68,6 +68,17 @@ your choices made:
 Connect Notion / Instagram / Canva in Muse and say which database and
 accounts to use, and Muse will set both schedules up.
 
+## Content calendar editor (admin)
+
+Open the admin view and tap the **Calendar** tab. Click a date to add a
+post, click a post to edit it (title, caption, format, date/time, status
+including Scheduled, pillar, photo/video link, notes), drag a post to a
+different day to reschedule, or duplicate/delete from the editor. The
+upcoming queue under the calendar lists what is next. Everything saves
+to the shared backend and updates the grid + client approval view.
+Auto-posting to Instagram is separate: link the Instagram account in
+Muse and ask Muse to schedule approved posts.
+
 ## Files
 
 - `index.html` — the whole app (design + logic in one file)
