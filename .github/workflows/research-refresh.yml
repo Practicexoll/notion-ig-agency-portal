@@ -1,0 +1,29 @@
+name: Market research refresh
+on:
+  schedule:
+    - cron: "0 0 * * *"
+    - cron: "30 0 * * 1"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: daily or weekly
+        default: daily
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run research refresh
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+          BRAVE_API_KEY: ${{ secrets.BRAVE_API_KEY }}
+        run: |
+          MODE="${{ github.event.inputs.mode }}"
+          if [ "${{ github.event.schedule }}" = "30 0 * * 1" ]; then MODE=weekly; fi
+          node tools/research-refresh.mjs --mode "${MODE:-daily}"
