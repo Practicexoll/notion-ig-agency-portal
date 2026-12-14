@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agency Portal — Instagram Grid, Research & Approvals</title>
+<script src="config.js"></script>
+<style>
+:root{--bg:#f6f6f4;--surface:#fff;--surface2:#efefec;--text:#1c1c1a;--muted:#6b6b66;--border:#e3e3de;--accent:#6c4bd8;--accent-text:#fff;--red:#d92d20;--amber:#b54708;--green:#067647;--blue:#175cd3;--shadow:0 10px 30px rgba(0,0,0,.12);--radius:14px}
+[data-theme="dark"]{--bg:#191919;--surface:#242424;--surface2:#2e2e2e;--text:#f2f2f0;--muted:#a3a39d;--border:#3a3a3a;--accent:#8b6ff0;--shadow:0 10px 30px rgba(0,0,0,.5)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.45}
+button{font:inherit;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:9px;padding:7px 12px}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+button.danger{color:var(--red);border-color:var(--red);background:transparent}
+button.small{padding:4px 9px;font-size:13px;border-radius:7px}
+input,select,textarea{font:inherit;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:8px 10px;width:100%}
+textarea{resize:vertical;min-height:74px}
+.layout{display:flex;min-height:100vh}
+/* Sidebar */
+.sidebar{width:272px;flex:0 0 272px;background:var(--surface);border-right:1px solid var(--border);padding:16px 12px;display:flex;flex-direction:column;gap:10px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{font-weight:800;font-size:17px;padding:2px 8px}
+.brand span{color:var(--accent)}
+.side-btn{width:100%;text-align:left;font-weight:600}
+.side-btn.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.client-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px;border-radius:11px;border:1px solid transparent;background:transparent}
+.client-row:hover{background:var(--surface2)}
+.client-row.active{background:var(--surface2);border-color:var(--border)}
+.avatar{width:38px;height:38px;border-radius:50%;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;flex:0 0 38px;font-size:14px}
+.client-row .meta{flex:1;min-width:0}
+.client-row .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--surface2);color:var(--muted);border:1px solid var(--border)}
+.pill{background:var(--red);color:#fff;font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+/* Main */
+.main{flex:1;min-width:0;padding:18px 22px 60px;max-width:1180px;margin:0 auto;width:100%}
+.topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.tabs{display:flex;gap:6px;background:var(--surface2);padding:4px;border-radius:11px}
+.tabs button{border:none;background:transparent;font-weight:600;color:var(--muted)}
+.tabs button.active{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.spacer{flex:1}
+.topbar select{width:auto}
+.bell{position:relative;font-size:17px;padding:7px 11px}
+.bell .pill{position:absolute;top:-7px;right:-7px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+.kpi .num{font-size:30px;font-weight:800}
+.kpi .lbl{color:var(--muted);font-size:13px;font-weight:600}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border);vertical-align:middle}
+th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.progress{height:10px;border-radius:99px;background:var(--surface2);overflow:hidden;display:flex;min-width:110px}
+.progress>div{height:100%}
+.segbar{display:flex;height:20px;border-radius:99px;overflow:hidden;background:var(--surface2)}
+.segbar button{border:none;border-radius:0;padding:0;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:13px;color:var(--muted)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.swatches{display:flex;gap:6px}
+.swatch{width:26px;height:26px;border-radius:8px;border:1px solid var(--border)}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border-radius:99px;padding:6px 12px;font-weight:600;font-size:13px}
+.chip.active{background:var(--text);color:var(--bg);border-color:var(--text)}
+/* Countdown */
+.countdown{border-radius:var(--radius);padding:18px;margin-bottom:16px;color:#fff;background:linear-gradient(120deg,#175cd3,#067647)}
+.countdown.amber{background:linear-gradient(120deg,#b54708,#dc6803)}
+.countdown.red{background:linear-gradient(120deg,#b42318,#d92d20);animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18)}}
+.cd-time{font-size:clamp(28px,6vw,44px);font-weight:800;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.cd-controls{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;align-items:center}
+.cd-controls button{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.4)}
+.cd-controls input{width:auto;background:rgba(255,255,255,.92);color:#111}
+/* IG header + grid */
+.ig-head{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.ig-head .avatar{width:78px;height:78px;font-size:26px;flex-basis:78px}
+.ig-stats{display:flex;gap:22px}
+.ig-stats b{display:block;font-size:17px}
+.ig-stats span{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.tile{position:relative;border:none;border-radius:6px;overflow:hidden;padding:0;text-align:left;color:#fff;aspect-ratio:1/1;display:flex;align-items:flex-end}
+.tile.portrait{aspect-ratio:4/5}
+.tile .tile-title{padding:10px;font-weight:700;font-size:13px;text-shadow:0 1px 6px rgba(0,0,0,.55);background:linear-gradient(transparent,rgba(0,0,0,.45));width:100%}
+.tile .tags{position:absolute;top:7px;left:7px;display:flex;gap:4px;flex-wrap:wrap}
+.tile .tag{background:rgba(0,0,0,.62);color:#fff;font-size:10px;font-weight:700;padding:3px 7px;border-radius:99px}
+.tile .status-dot{position:absolute;top:7px;right:7px;width:13px;height:13px;border-radius:50%;border:2px solid #fff}
+.tile.dragging{opacity:.45}
+.balance{display:flex;height:14px;border-radius:99px;overflow:hidden;border:1px solid var(--border)}
+.balance>div{height:100%}
+/* Modal + drawer */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal{background:var(--surface);border-radius:18px;max-width:760px;width:100%;max-height:92vh;overflow:auto;padding:22px;box-shadow:var(--shadow)}
+.modal-media{border-radius:14px;min-height:230px;color:#fff;display:flex;align-items:flex-end;padding:18px;font-size:22px;font-weight:800;text-shadow:0 1px 8px rgba(0,0,0,.5);margin-bottom:16px}
+.drawer{position:fixed;top:0;right:0;height:100vh;width:min(400px,92vw);background:var(--surface);border-left:1px solid var(--border);box-shadow:var(--shadow);z-index:60;padding:20px;overflow:auto}
+.notif{border-bottom:1px solid var(--border);padding:12px 0}
+.notif.unread{font-weight:600}
+.muted{color:var(--muted)} .small-text{font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.copy-item{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:11px;padding:11px 13px;margin-bottom:9px;background:var(--surface)}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:11px 18px;border-radius:99px;font-weight:600;z-index:80;box-shadow:var(--shadow)}
+.backend{font-size:12px;font-weight:700;padding:5px 10px;border-radius:99px;border:1px solid var(--border);background:var(--surface2);color:var(--muted)}
+.backend.live{color:var(--green)}
+details summary{cursor:pointer;font-weight:700}
+h1{font-size:24px;margin-bottom:4px} h2{font-size:18px;margin-bottom:10px} h3{font-size:15px;margin:14px 0 8px}
+@media(max-width:820px){.sidebar{display:none}.sidebar.open{display:flex;position:fixed;z-index:70;box-shadow:var(--shadow)}.main{padding:14px 12px 50px}.tile .tile-title{font-size:11px;padding:7px}}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main">
+    <div class="topbar" id="topbar"></div>
+    <div id="app"></div>
+  </main>
+</div>
+<div id="modal-root"></div>
+<div id="drawer-root"></div>
+<div id="toast-root"></div>
+<script>
+"use strict";
+const FALLBACK_CLIENTS = {"clients":[{"audience":{"demographic":"Women 30-45, working mums, short on time","desire":"Feel strong and confident again without living in the gym","objection":"I have no time and I always quit after two weeks","voice":"Warm, direct, zero guilt-tripping"},"avatarColor":"#e4572e","bio":"Helping busy mums get strong in 30 minutes a day. No gym required.","brandColors":["#e4572e","#f2a65a","#173f35","#f7ede2"],"followers":"48.2K","following":312,"handle":"@maya.moves","id":"maya-fitness","initials":"MC","launch":{"assetsReady":4,"assetsTotal":5,"originalDurationHours":144,"paused":false,"pausedRemainingMs":null,"targetISO":"2026-12-20T09:00:00","title":"Strong in 6 Weeks — January cohort"},"name":"Maya Chen Fitness","niche":"Fitness Coaching","nicheTags":["Online coaching","Busy mums","Strength training"],"postCount":214,"posts":[{"caption":"You do not need an hour. You need 12 honest minutes and a plan you will actually repeat tomorrow. Save this for the mornings when everything feels like too much.","colors":["#e4572e","#f2a65a"],"date":"2026-12-15","feedback":[],"format":"Reel","id":"maya-1","pinned":true,"status":"Needs Approval","title":"3 moves, 12 minutes, no equipment"},{"caption":"Simple protein at every meal, carbs before training, and a snack I do not have to think about. Boring works.","colors":["#173f35","#f7ede2"],"date":"2026-12-16","feedback":[{"at":"2026-12-13T10:00:00","author":"Maya","id":"f1","text":"Love this one, approved."}],"format":"Carousel","id":"maya-2","pinned":false,"status":"Approved","title":"What I eat on a busy training day"},{"caption":"Eight weeks ago Sarah could not do one push-up from her knees. Today she did five full ones. This is what consistency looks like.","colors":["#f2a65a","#173f35"],"date":"2026-12-17","feedback":[{"at":"2026-12-13T14:30:00","author":"Maya","id":"f2","text":"Can we brighten the photo before this goes out?"}],"format":"Photo","id":"maya-3","pinned":false,"status":"To Be Addressed","title":"Client win: Sarah's first push-up"},{"caption":"Your core needs load, not 200 crunches. Try these three swaps this week and tell me which one humbled you.","colors":["#e4572e","#173f35"],"date":"2026-12-18","feedback":[],"format":"Reel","id":"maya-4","pinned":false,"status":"Needs Approval","title":"Stop doing endless crunches"},{"caption":"Start date, time needed, equipment, what happens if you miss a week. Every question I get, answered in one place.","colors":["#f7ede2","#e4572e"],"date":"2026-12-19","feedback":[],"format":"Carousel","id":"maya-5","pinned":false,"status":"Drafting","title":"Launch FAQ: everything about Strong in 6"},{"caption":"Cold air, warm people. Saturday crew showing up again.","colors":["#173f35","#f2a65a"],"date":"2026-12-12","feedback":[],"format":"Photo","id":"maya-6","pinned":false,"status":"Published","title":"Saturday park session crew"},{"caption":"If your lower back does all the work in a deadlift, this 20-second fix is for you.","colors":["#f2a65a","#e4572e"],"date":"2026-12-21","feedback":[],"format":"Reel","id":"maya-7","pinned":false,"status":"Drafting","title":"Form check: the hip hinge"},{"caption":"Greek yoghurt, eggs, tinned tuna, lentils, cottage cheese. High protein does not need a supplement budget.","colors":["#173f35","#f7ede2"],"date":"2026-12-22","feedback":[],"format":"Carousel","id":"maya-8","pinned":false,"status":"Needs Approval","title":"5 protein swaps that cost less"},{"caption":"Something new is coming in January and I cannot wait to show you.","colors":["#e4572e","#f7ede2"],"date":"2026-12-23","feedback":[],"format":"Photo","id":"maya-9","pinned":false,"status":"Approved","title":"New programme cover shoot"}]},{"audience":{"demographic":"Women 25-40 with reactive, sensitive skin","desire":"Calm, clear skin without a 10-step routine","objection":"Everything breaks me out, why would this be different?","voice":"Calm, clinical, honest about timelines"},"avatarColor":"#c98a9b","bio":"Barrier-first skincare for sensitive skin. Formulated with dermatologists.","brandColors":["#c98a9b","#f3e2dd","#7a4a56","#ffffff"],"followers":"112K","following":189,"handle":"@glowtheory.skin","id":"glow-skincare","initials":"GT","launch":{"assetsReady":5,"assetsTotal":5,"originalDurationHours":72,"paused":false,"pausedRemainingMs":null,"targetISO":"2026-12-16T10:00:00","title":"Barrier Repair Serum launch"},"name":"Glow Theory Skincare","niche":"Skincare & Beauty","nicheTags":["Sensitive skin","Barrier repair","Fragrance-free"],"postCount":386,"posts":[{"caption":"Tight, stingy, flaky skin is not a type. It is a signal. Here is the 3-step reset we give every new customer.","colors":["#c98a9b","#f3e2dd"],"date":"2026-12-15","feedback":[],"format":"Reel","id":"glow-1","pinned":true,"status":"Needs Approval","title":"Your barrier is begging for this"},{"caption":"Ceramides, panthenol, squalane. What each one does, what we left out, and why your skin will notice in week two, not day one.","colors":["#7a4a56","#f3e2dd"],"date":"2026-12-16","feedback":[{"at":"2026-12-13T16:00:00","author":"Glow Theory team","id":"f3","text":"Please double-check the ceramide percentage claim with our formulator."}],"format":"Carousel","id":"glow-2","pinned":false,"status":"To Be Addressed","title":"Serum launch: ingredients explained"},{"caption":"No filter, week six. This is the whole point.","colors":["#f3e2dd","#c98a9b"],"date":"2026-12-17","feedback":[],"format":"Photo","id":"glow-3","pinned":false,"status":"Approved","title":"Morning light, bare skin"},{"caption":"Shiny but tight is not glow. It is a warning. Pause the acids and do this instead.","colors":["#c98a9b","#7a4a56"],"date":"2026-12-18","feedback":[],"format":"Reel","id":"glow-4","pinned":false,"status":"Drafting","title":"3 signs you are over-exfoliating"},{"caption":"Same three products, different order. Save this so you stop guessing at the bathroom mirror.","colors":["#ffffff","#c98a9b"],"date":"2026-12-19","feedback":[],"format":"Carousel","id":"glow-5","pinned":false,"status":"Needs Approval","title":"Sensitive skin routine, AM vs PM"},{"caption":"Batch 14 passed stability testing today. Small team, big relief.","colors":["#7a4a56","#ffffff"],"date":"2026-12-11","feedback":[],"format":"Photo","id":"glow-6","pinned":false,"status":"Published","title":"Lab visit behind the scenes"}]},{"audience":{"demographic":"Couples 28-38 buying their first home near the coast","desire":"A home they love, bought with confidence, not fear","objection":"Prices will drop if we wait, and we will overpay if we do not","voice":"Steady, local, numbers-first"},"avatarColor":"#24506b","bio":"Helping first-time buyers land coastal homes without the panic.","brandColors":["#24506b","#d9b26a","#eef2f0","#122a3a"],"followers":"19.7K","following":402,"handle":"@harborandvine","id":"harbor-realty","initials":"HV","launch":{"assetsReady":2,"assetsTotal":5,"originalDurationHours":528,"paused":false,"pausedRemainingMs":null,"targetISO":"2027-01-05T18:30:00","title":"First Home Buyer Night (live event)"},"name":"Harbor & Vine Realty","niche":"Real Estate","nicheTags":["First-time buyers","Coastal homes","Local market"],"postCount":158,"posts":[{"caption":"Three homes, three trade-offs, one clear winner for first-time buyers. Which would you pick?","colors":["#24506b","#d9b26a"],"date":"2026-12-16","feedback":[],"format":"Reel","id":"hv-1","pinned":true,"status":"Needs Approval","title":"What $650K buys within 10 mins of the beach"},{"caption":"You may not need 20 percent. Here is what lenders actually approved for our last five buyers.","colors":["#eef2f0","#24506b"],"date":"2026-12-18","feedback":[],"format":"Carousel","id":"hv-2","pinned":false,"status":"Drafting","title":"Deposit myths, busted with real numbers"},{"caption":"First home for Priya and Tom, keys handed over this morning. This never gets old.","colors":["#d9b26a","#122a3a"],"date":"2026-12-20","feedback":[],"format":"Photo","id":"hv-3","pinned":false,"status":"Approved","title":"Sold: the little blue cottage"},{"caption":"Fresh paint in one corner, doors that stick, a musty smell. Here is what to check before you fall in love.","colors":["#122a3a","#d9b26a"],"date":"2026-12-22","feedback":[],"format":"Reel","id":"hv-4","pinned":false,"status":"Needs Approval","title":"Open home red flags in 30 seconds"},{"caption":"Pre-approval, bidding strategy, and the costs nobody warns you about. Free seats, link in bio.","colors":["#24506b","#eef2f0"],"date":"2027-01-02","feedback":[],"format":"Carousel","id":"hv-5","pinned":false,"status":"Drafting","title":"Buyer Night: what we will cover"},{"caption":"Listing photos at golden hour. Some days this job is easy to love.","colors":["#d9b26a","#24506b"],"date":"2026-12-10","feedback":[],"format":"Photo","id":"hv-6","pinned":false,"status":"Published","title":"Sunset over the harbour listings"}]}],"notifications":[{"at":"2026-12-13T14:30:00","clientId":"maya-fitness","id":"n1","read":false,"text":"Maya Chen Fitness marked \"Client win: Sarah's first push-up\" as To Be Addressed: \"Can we brighten the photo before this goes out?\""},{"at":"2026-12-13T16:00:00","clientId":"glow-skincare","id":"n2","read":false,"text":"Glow Theory Skincare marked \"Serum launch: ingredients explained\" as To Be Addressed: \"Please double-check the ceramide percentage claim.\""}]};
+const FALLBACK_RESEARCH = {"niches":{"Cafes & Restaurants":{"competitors":[{"bioHook":"The city's brunch map, updated weekly","format":"Menu-item close-up Reels","frequency":"5x/week","name":"@brunchclubcity","viralAngles":["Rating signature dishes head to head","Hidden menu items staff actually order"]},{"bioHook":"Behind the pass, every service","format":"Kitchen POV videos","frequency":"3x/week","name":"@chefstableweekly","viralAngles":["60-second plating timelapses","What a Friday night service really looks like"]},{"bioHook":"Where locals actually eat","format":"Neighbourhood food crawls","frequency":"2x/week","name":"@localfoodguide","viralAngles":["$50 challenge: best feed in the suburb","New openings worth the queue"]}],"hashtags":{"high":["#foodie","#instafood","#brunch"],"low":["#localbrunchclub","#secretmenufinds","#neighbourhoodfoodcrawl"],"medium":["#brunchspots","#foodieguide","#restaurantlife"]},"hooks":{"Curiosity":["Our chef's off-menu order, revealed.","What 200 covers on a Friday night really looks like."],"Launch":["New menu drops Thursday. First taste for our regulars.","One weekend only: the dish that sold out in a day is back."],"Pain point":["Still scrolling for a Friday dinner spot? Start here.","The table everyone asks for, and how to actually get it."]},"painPoints":[{"items":["Where can we book for 8 people this Friday?","Any good gluten-free options that are not an afterthought?","Is it kid-friendly on weekends?"],"pillar":"Choosing"},{"items":["What is the best-value set menu near me?","Any midweek specials worth leaving home for?","BYO or licensed?"],"pillar":"Value"},{"items":["How long is the wait without a booking?","Best table for a date night?","Do you do functions or private dining?"],"pillar":"Experience"}],"research_keywords":["cafe marketing instagram","restaurant specials","local foodie content"],"trends":["Kitchen POV and plating timelapses outperform static food shots","Staff-pick and secret-menu content drives saves","Neighbourhood crawl series build loyal local audiences"]},"Fitness Coaching":{"competitors":[{"bioHook":"30-min strength for busy women","format":"Talking-head Reels + form-check carousels","frequency":"5x/week","name":"@strongwithsara","viralAngles":["What I would do if I had to start over","Gym anxiety fixes in 20 seconds"]},{"bioHook":"Evidence-based fat loss, no fads","format":"Whiteboard explainers","frequency":"3x/week","name":"@thefitpharmacist","viralAngles":["Protein myths with receipts","Reading supplement labels live"]},{"bioHook":"Postpartum-safe strength community","format":"Client win stories + UGC reposts","frequency":"Daily Stories, 4 posts/week","name":"@mumswholiftclub","viralAngles":["First push-up milestones","Realistic weekly meal prep under $120"]}],"hashtags":{"high":["#fitnessmotivation","#workoutroutine","#healthylifestyle"],"low":["#strongmumsclub","#30minuteworkouts","#homestrengthtraining"],"medium":["#busyfitmum","#womenwholift","#onlinefitnesscoach"]},"hooks":{"Curiosity":["The exercise I stopped programming for every client, and why.","Three things strong mums do differently on busy weeks."],"Launch":["Doors open Monday. Here is exactly who this is not for.","6 weeks from now you will wish you had started today."],"Pain point":["You do not need more motivation. You need a smaller first step.","If you keep quitting in week two, read this before you start again."]},"painPoints":[{"items":["How long before I see results training 3x/week?","Can 20 minutes really be enough?","What do I do on weeks when work explodes?"],"pillar":"Time"},{"items":["I am scared of looking silly with weights","What if I have never exercised before?","How do I stay consistent after week two?"],"pillar":"Confidence"},{"items":["How much protein do I actually need?","Do I have to give up carbs or wine?","Cheap high-protein meals my kids will eat?"],"pillar":"Nutrition"}],"research_keywords":["online fitness coaching","busy mum workouts","home strength training"],"trends":["Split-screen form checks (wrong vs right) are outperforming polished ads","Day-in-the-life training logs with honest missed days","Carousel checklists people save for the week ahead"]},"Real Estate":{"competitors":[{"bioHook":"A new coastal listing every morning","format":"Drone walkthrough Reels","frequency":"Daily","name":"@coastalhomesdaily","viralAngles":["Guess the price before the reveal","Homes under $700K near the water"]},{"bioHook":"Deposit to keys, step by step","format":"Numbers-first carousels","frequency":"3x/week","name":"@firsthomeformula","viralAngles":["Real deposit breakdowns","Auction mistakes that cost $40K"]},{"bioHook":"Your suburb, explained weekly","format":"Market update talking-heads","frequency":"2x/week","name":"@thelocalagent","viralAngles":["3 streets buyers are fighting over","Sold prices nobody expected"]}],"hashtags":{"high":["#realestate","#dreamhome","#forsale"],"low":["#firsthomebuyerjourney","#coastalfirsthome","#harbourhomes"],"medium":["#firsthomebuyer","#propertytips","#househunting"]},"hooks":{"Curiosity":["Three homes, same budget, wildly different trade-offs.","What sold prices on this street are really telling us."],"Launch":["Free Buyer Night: bring your questions, leave with a plan.","Seats are capped at 40 so we can answer everyone."],"Pain point":["Waiting for the perfect time has cost buyers here $60K in two years.","The deposit myth that stops most first buyers before they start."]},"painPoints":[{"items":["How much deposit do I really need?","What extra costs surprise first buyers?","Fixed or variable rate right now?"],"pillar":"Money"},{"items":["Should we wait for prices to drop?","How long does pre-approval last?","When is the best month to buy here?"],"pillar":"Timing"},{"items":["What happens at an auction, step by step?","What should a building inspection cover?","How do we make an offer that stands out?"],"pillar":"Process"}],"research_keywords":["first home buyer tips","coastal homes for sale","local property market update"],"trends":["Guess-the-price Reels drive comments and shares locally","Real buyer cost breakdowns outperform generic tips","Street-by-street suburb guides build saved-post libraries"]},"Skincare & Beauty":{"competitors":[{"bioHook":"Barrier repair, explained simply","format":"Ingredient breakdown carousels","frequency":"4x/week","name":"@thebarrieredit","viralAngles":["Stop using these 3 actives together","Skin cycling for sensitive skin"]},{"bioHook":"A dermatologist answers your DMs","format":"Q&A Reels in clinic","frequency":"3x/week","name":"@dermdailyau","viralAngles":["Rating viral skincare hacks","What I would never put on my face"]},{"bioHook":"Rosacea-friendly routines that work","format":"Before/after diaries, week by week","frequency":"2x/week + daily Stories","name":"@calmskinclub","viralAngles":["30-day barrier reset diary","Makeup that does not flare my skin"]}],"hashtags":{"high":["#skincare","#skincareroutine","#glowingskin"],"low":["#barrierrepairjourney","#sensitiveskinroutine","#calmskinclub"],"medium":["#skinbarrier","#fragrancefreeskincare","#sensitiveskin"]},"hooks":{"Curiosity":["The ingredient we removed after 14 failed batches.","What dermatologists check first that TikTok never mentions."],"Launch":["Two years, 14 batches, one serum. It is finally here.","First 200 orders get the barrier reset guide free."],"Pain point":["Tight and shiny is not glow. It is your barrier asking for help.","If every product stings, your routine is not the problem. Your barrier is."]},"painPoints":[{"items":["Why does everything sting my skin?","How do I patch test properly?","Can I use vitamin C with sensitive skin?"],"pillar":"Reactions"},{"items":["Serum before or after moisturiser?","Do I need toner at all?","Morning vs night: what changes?"],"pillar":"Routine order"},{"items":["How long until I see a difference?","Is fragrance-free always better?","What if it does not work for me?"],"pillar":"Trust"}],"research_keywords":["sensitive skin routine","skin barrier repair","fragrance-free skincare"],"trends":["Week-by-week skin diaries beat single before/afters for trust","Formulator-on-camera ingredient explainers are rising","Routine audits: followers submit shelfies for review"]}}};
+const CFG = window.PORTAL_CONFIG || {};
+const BACKEND_ON = !!(CFG.supabaseUrl && CFG.supabaseAnonKey);
+const params = new URLSearchParams(location.search);
+const IS_ADMIN = params.get("role") === "admin";
+const STATUSES = ["Drafting","Needs Approval","To Be Addressed","Approved","Published"];
+const STATUS_COLORS = {"Drafting":"#98a2b3","Needs Approval":"#f79009","To Be Addressed":"#d92d20","Approved":"#12b76a","Published":"#175cd3"};
+const NICHES = ["Fitness Coaching","Skincare & Beauty","Real Estate","Cafes & Restaurants"];
+let S = {clients:[], notifications:[]};   // shared state
+let R = {niches:{}};                      // research data
+let ui = {view: IS_ADMIN ? "overview" : "client", tab:"grid", clientId: params.get("client") || null,
+          filter:"All", aspect:"1:1", search:"", openPost:null, dragId:null};
+let lastRemoteUpdate = null, saveTimer = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const client = () => S.clients.find(c => c.id === ui.clientId) || S.clients[0];
+const unreadFor = cid => S.notifications.filter(n => n.clientId === cid && !n.read).length;
+const unreadTotal = () => S.notifications.filter(n => !n.read).length;
+function toast(msg){ $("toast-root").innerHTML = `<div class="toast">${esc(msg)}</div>`; setTimeout(()=>$("toast-root").innerHTML="",2600); }
+async function copyText(t,msg){ try{ await navigator.clipboard.writeText(t); toast(msg||"Copied"); }
+  catch(e){ const ta=document.createElement("textarea"); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast(msg||"Copied"); } }
+
+/* ---------- persistence: shared backend (Supabase) + localStorage fallback ---------- */
+function sbHeaders(){ return {"apikey":CFG.supabaseAnonKey,"Authorization":"Bearer "+CFG.supabaseAnonKey,"Content-Type":"application/json"}; }
+async function backendLoad(){
+  const r = await fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/rest/v1/portal_state?id=eq.main&select=data,updated_at",{headers:sbHeaders()});
+  if(!r.ok) throw new Error("backend load "+r.status);
+  const rows = await r.json();
+  return rows[0] || null;
+}
+async function backendSave(){
+  const r = await fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/rest/v1/portal_state",{method:"POST",
+    headers:{...sbHeaders(),"Prefer":"resolution=merge-duplicates,return=representation"},
+    body:JSON.stringify({id:"main",data:S,updated_at:new Date().toISOString()})});
+  if(!r.ok) throw new Error("backend save "+r.status);
+  const rows = await r.json(); if(rows[0]) lastRemoteUpdate = rows[0].updated_at;
+}
+function save(){
+  try{ localStorage.setItem("portal-state-v1", JSON.stringify(S)); }catch(e){}
+  if(BACKEND_ON){ clearTimeout(saveTimer); saveTimer=setTimeout(()=>backendSave().catch(()=>toast("Could not reach shared backend — saved on this device")),400); }
+}
+async function loadJSON(name, fallback){
+  try{ const r = await fetch(name); if(r.ok) return await r.json(); }catch(e){}
+  return fallback;
+}
+async function init(){
+  document.documentElement.dataset.theme = localStorage.getItem("portal-theme") || "light";
+  R = await loadJSON("research.json", FALLBACK_RESEARCH) || {niches:{}};
+  const seed = await loadJSON("clients.json", FALLBACK_CLIENTS) || {clients:[],notifications:[]};
+  let loaded = false;
+  if(BACKEND_ON){
+    try{ const row = await backendLoad();
+      if(row){ S = row.data; lastRemoteUpdate = row.updated_at; loaded = true; }
+      else { S = seed; await backendSave(); loaded = true; }
+    }catch(e){ toast("Shared backend unreachable — showing this device's copy"); }
+  }
+  if(!loaded){
+    try{ const local = JSON.parse(localStorage.getItem("portal-state-v1")||"null"); if(local && local.clients) S = local; else S = seed; }
+    catch(e){ S = seed; }
+  }
+  if(!ui.clientId || !S.clients.some(c=>c.id===ui.clientId)) ui.clientId = S.clients[0] ? S.clients[0].id : null;
+  if(!IS_ADMIN) ui.view = "client";
+  render();
+  setInterval(tickCountdown, 1000);
+  if(BACKEND_ON) setInterval(pollBackend, 15000);
+}
+async function pollBackend(){
+  if(ui.openPost || document.activeElement && ["TEXTAREA","INPUT"].includes(document.activeElement.tagName)) return;
+  try{ const row = await backendLoad();
+    if(row && row.updated_at !== lastRemoteUpdate){ S = row.data; lastRemoteUpdate = row.updated_at; render(); toast("Updated — new client activity"); }
+  }catch(e){}
+}
+
+/* ---------- rendering ---------- */
+function render(){ renderSidebar(); renderTopbar(); renderApp(); }
+function renderSidebar(){
+  const el = $("sidebar");
+  if(!IS_ADMIN){ el.style.display = "none"; return; }
+  el.style.display = "";
+  const q = ui.search.toLowerCase();
+  const list = S.clients.filter(c => c.name.toLowerCase().includes(q) || c.niche.toLowerCase().includes(q));
+  el.innerHTML = `
+    <div class="brand">Agency<span>Portal</span></div>
+    <button class="side-btn ${ui.view==="overview"?"active":""}" onclick="goOverview()">▦ Agency Overview</button>
+    <input placeholder="Search clients…" value="${esc(ui.search)}" oninput="ui.search=this.value;renderSidebar();this.focus();this.setSelectionRange(this.value.length,this.value.length)">
+    <div>${list.map(c=>`
+      <button class="client-row ${ui.view==="client"&&ui.clientId===c.id?"active":""}" onclick="goClient('${c.id}')">
+        <span class="avatar" style="background:${esc(c.avatarColor)}">${esc(c.initials)}</span>
+        <span class="meta"><span class="name">${esc(c.name)}</span><br><span class="badge">${esc(c.niche)}</span></span>
+        ${unreadFor(c.id)?`<span class="pill">${unreadFor(c.id)}</span>`:""}
+      </button>`).join("") || '<p class="muted small-text">No clients match.</p>'}</div>
+    <div class="spacer"></div>
+    <button class="primary" onclick="openAddClient()">＋ Add New Client</button>
+    <p class="muted small-text">${BACKEND_ON ? "Shared backend connected" : "Demo mode: this browser only"}<br>Admin link: add <b>?role=admin</b></p>`;
+}
+function renderTopbar(){
+  const c = client();
+  $("topbar").innerHTML = `
+    ${IS_ADMIN?`<button onclick="document.getElementById('sidebar').classList.toggle('open')" aria-label="Menu">☰</button>`:""}
+    <nav class="tabs">
+      ${[["grid","Grid Preview"],["research","Market Research"],["hooks","Hook & Hashtag Bank"]].map(([k,l])=>
+        `<button class="${ui.tab===k&&ui.view==="client"?"active":""}" onclick="goTab('${k}')">${l}</button>`).join("")}
+    </nav>
+    <div class="spacer"></div>
+    <span class="backend ${BACKEND_ON?"live":""}">${BACKEND_ON?"● Shared backend live":"○ Demo mode (this browser only)"}</span>
+    ${IS_ADMIN&&c?`<select onchange="goClient(this.value)" aria-label="Client switcher">
+      ${S.clients.map(x=>`<option value="${x.id}" ${x.id===c.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select>
+    <button onclick="copyClientLink()">Copy Client View Link</button>
+    <button class="bell" onclick="openNotifications()" aria-label="Notifications">🔔${unreadTotal()?`<span class="pill">${unreadTotal()}</span>`:""}</button>`:""}
+    <button onclick="toggleTheme()" aria-label="Toggle light or dark mode">${document.documentElement.dataset.theme==="dark"?"☀️ Light":"🌙 Dark"}</button>`;
+}
+function renderApp(){
+  if(IS_ADMIN && ui.view==="overview") return renderOverview();
+  const c = client();
+  if(!c){ $("app").innerHTML = `<div class="card"><h1>No clients yet</h1><p class="muted">Add your first client to get started.</p></div>`; return; }
+  if(ui.tab==="research") return renderResearch(c);
+  if(ui.tab==="hooks") return renderHooks(c);
+  renderGrid(c);
+}
+function approvalPct(c){
+  const done = c.posts.filter(p=>["Approved","Published"].includes(p.status)).length;
+  return c.posts.length ? Math.round(done/c.posts.length*100) : 0;
+}
+function daysUntil(iso){ return (new Date(iso) - Date.now())/864e5; }
+function renderOverview(){
+  const pending = S.clients.flatMap(c=>c.posts).filter(p=>p.status==="Needs Approval").length;
+  const flagged = S.clients.flatMap(c=>c.posts).filter(p=>p.status==="To Be Addressed").length;
+  const launches = S.clients.filter(c=>c.launch && daysUntil(c.launch.targetISO)>=0 && daysUntil(c.launch.targetISO)<7).length;
+  $("app").innerHTML = `
+    <h1>Agency Overview</h1><p class="muted" style="margin-bottom:16px">Every client, launch and approval in one place.</p>
+    <div class="kpis">
+      <div class="kpi"><div class="num">${S.clients.length}</div><div class="lbl">Total Active Clients</div></div>
+      <div class="kpi"><div class="num">${pending}</div><div class="lbl">Posts Pending Approval</div></div>
+      <div class="kpi"><div class="num">${flagged}</div><div class="lbl">Posts Flagged "To Be Addressed"</div></div>
+      <div class="kpi"><div class="num">${launches}</div><div class="lbl">Upcoming Launches (&lt; 7 Days)</div></div>
+    </div>
+    <div class="card"><h2>Client Health & Pipeline</h2>
+    <div style="overflow:auto"><table><thead><tr><th>Client</th><th>Niche</th><th>Approval progress</th><th>Next launch</th><th>Unread activity</th><th></th></tr></thead>
+    <tbody>${S.clients.map(c=>`<tr>
+      <td><div class="row"><span class="avatar" style="background:${esc(c.avatarColor)}">${esc(c.initials)}</span><b>${esc(c.name)}</b></div></td>
+      <td><span class="badge">${esc(c.niche)}</span></td>
+      <td><div class="progress"><div style="width:${approvalPct(c)}%;background:var(--green)"></div></div><span class="small-text muted">${approvalPct(c)}% approved/published</span></td>
+      <td>${c.launch?`${esc(c.launch.title)}<br><span class="small-text muted">${new Date(c.launch.targetISO).toLocaleString()} (${Math.max(0,Math.ceil(daysUntil(c.launch.targetISO)))}d)</span>`:"—"}</td>
+      <td>${unreadFor(c.id)?`<span class="pill">${unreadFor(c.id)}</span>`:'<span class="muted">0</span>'}</td>
+      <td><button class="small primary" onclick="goClient('${c.id}')">Open grid</button></td></tr>`).join("")}</tbody></table></div></div>`;
+}
+function nicheData(c){ return (R.niches && R.niches[c.niche]) || null; }
+function renderGrid(c){
+  const counts = {}; STATUSES.forEach(s=>counts[s]=c.posts.filter(p=>p.status===s).length);
+  const total = c.posts.length || 1;
+  const filters = ["All","Reels","Carousels","Drafts","Needs Approval","To Be Addressed"];
+  const shown = c.posts.filter(p =>
+    ui.filter==="All" ? true :
+    ui.filter==="Reels" ? p.format==="Reel" :
+    ui.filter==="Carousels" ? p.format==="Carousel" :
+    ui.filter==="Drafts" ? p.status==="Drafting" :
+    p.status===ui.filter);
+  const top9 = c.posts.slice(0,9);
+  const colorCounts = {};
+  top9.forEach(p=>(p.colors||[]).forEach(col=>colorCounts[col]=(colorCounts[col]||0)+1));
+  const colorTotal = Object.values(colorCounts).reduce((a,b)=>a+b,0)||1;
+  $("app").innerHTML = `
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(c.name)} — niche & audience</h2>
+    <span class="badge">${esc(c.niche)}</span></div>
+    <div class="chips" style="margin:10px 0">${(c.nicheTags||[]).map(t=>`<span class="badge">${esc(t)}</span>`).join("")}</div>
+    <div class="row"><span class="small-text muted"><b>Brand colours</b></span>
+      <span class="swatches">${(c.brandColors||[]).map(col=>`<span class="swatch" title="${esc(col)}" style="background:${esc(col)}"></span>`).join("")}</span></div>
+    <details style="margin-top:12px"><summary>Audience Avatar</summary>
+      <div class="grid2" style="margin-top:10px">
+        <p><b>Target demographic</b><br>${esc(c.audience?.demographic)}</p>
+        <p><b>Core desire</b><br>${esc(c.audience?.desire)}</p>
+        <p><b>Biggest objection</b><br>${esc(c.audience?.objection)}</p>
+        <p><b>Brand voice</b><br>${esc(c.audience?.voice)}</p>
+      </div></details>
+    ${IS_ADMIN?`<h3>Edit / switch niche</h3>
+      <div class="row">
+        <select id="niche-select" style="width:auto">${[...new Set([...NICHES, c.niche])].map(n=>`<option ${n===c.niche?"selected":""}>${esc(n)}</option>`).join("")}</select>
+        <input id="niche-custom" placeholder="…or type a custom niche" style="width:auto;flex:1;min-width:180px">
+        <button class="primary" onclick="switchNiche()">Apply niche</button>
+        <button class="danger" onclick="deleteClient()">Delete client</button>
+      </div><p class="small-text muted">Switching niche instantly changes the Market Research and Hook Bank tabs for this client.</p>`:""}
+  </div>
+  ${c.launch?countdownHTML(c):""}
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Project status</h2><b>${approvalPct(c)}% complete</b></div>
+    <div class="segbar" style="margin-top:12px">${STATUSES.map(s=>counts[s]?`<button title="Filter: ${s} (${counts[s]})" style="width:${counts[s]/total*100}%;background:${STATUS_COLORS[s]}" onclick="setFilter('${s}')"></button>`:"").join("")}</div>
+    <div class="legend">${STATUSES.map(s=>`<span><span class="dot" style="background:${STATUS_COLORS[s]}"></span>${s}: ${counts[s]}</span>`).join("")}
+    <span class="muted">Tap a segment to filter the grid.</span></div>
+  </div>
+  <div class="card">
+    <div class="ig-head">
+      <span class="avatar" style="background:${esc(c.avatarColor)}">${esc(c.initials)}</span>
+      <div style="flex:1;min-width:220px"><b style="font-size:18px">${esc(c.handle)}</b><p class="muted">${esc(c.bio)}</p></div>
+      <div class="ig-stats"><div><b>${c.postCount ?? c.posts.length}</b><span>posts</span></div>
+      <div><b>${esc(c.followers)}</b><span>followers</span></div>
+      <div><b>${c.following ?? "—"}</b><span>following</span></div></div>
+    </div>
+    <div class="row" style="margin:16px 0 10px">
+      <div class="chips">${filters.map(f=>`<button class="chip ${ui.filter===f?"active":""}" onclick="setFilter('${f}')">${f}</button>`).join("")}</div>
+      <div class="spacer"></div>
+      <button onclick="toggleAspect()">${ui.aspect==="1:1"?"▦ 1:1 Square":"▯ 4:5 Portrait"}</button>
+    </div>
+    <p class="small-text muted" style="margin-bottom:6px"><b>Brand colour balance</b> across the top 9 posts</p>
+    <div class="balance" style="margin-bottom:14px">${Object.entries(colorCounts).map(([col,n])=>`<div title="${esc(col)}" style="width:${n/colorTotal*100}%;background:${esc(col)}"></div>`).join("")}</div>
+    ${IS_ADMIN?'<p class="small-text muted" style="margin-bottom:8px">Drag tiles to reorder the grid.</p>':""}
+    <div class="grid">${shown.map(p=>tileHTML(c,p)).join("") || '<p class="muted">No posts match this filter.</p>'}</div>
+  </div>`;
+  tickCountdown();
+}
+function tileHTML(c,p){
+  const grad = `linear-gradient(140deg, ${(p.colors&&p.colors[0])||"#888"}, ${(p.colors&&p.colors[1])||"#444"})`;
+  return `<button class="tile ${ui.aspect==="4:5"?"portrait":""}" style="background:${grad}"
+    ${IS_ADMIN?`draggable="true" ondragstart="dragStart(event,'${p.id}')" ondragover="event.preventDefault()" ondrop="dropOn(event,'${p.id}')" ondragend="this.classList.remove('dragging')"`:""}
+    onclick="openPost('${p.id}')">
+    <span class="tags">
+      ${p.format==="Reel"?'<span class="tag">▶ Reel</span>':p.format==="Carousel"?'<span class="tag">▦ Carousel</span>':""}
+      ${p.pinned?'<span class="tag">📌 Pinned</span>':""}
+      ${p.feedback&&p.feedback.length?`<span class="tag">💬 ${p.feedback.length}</span>`:""}
+    </span>
+    <span class="status-dot" title="${esc(p.status)}" style="background:${STATUS_COLORS[p.status]}"></span>
+    <span class="tile-title">${esc(p.title)}</span></button>`;
+}
+function countdownHTML(c){
+  const l = c.launch;
+  return `<section class="countdown" id="countdown-banner">
+    <div class="row" style="justify-content:space-between"><b>🚀 ${esc(l.title)}</b>
+    <span class="badge" style="background:rgba(255,255,255,.2);color:#fff;border:none">${l.assetsReady}/${l.assetsTotal} Launch Posts Scheduled</span></div>
+    <div class="cd-time" id="cd-time">-- : -- : -- : --</div>
+    <div class="small-text" id="cd-label">DD : HH : MM : SS until launch</div>
+    ${IS_ADMIN?`<div class="cd-controls">
+      <button onclick="adjustLaunch(1)">+1h</button><button onclick="adjustLaunch(24)">+1d</button>
+      <button onclick="adjustLaunch(168)">+7d</button><button onclick="restartLaunch()">↺ Restart</button>
+      <button onclick="togglePauseLaunch()">${l.paused?"▶ Resume":"⏸ Pause"}</button>
+      <input type="datetime-local" id="launch-picker">
+      <button onclick="pickLaunchDate()">Pick Date</button>
+    </div>`:""}
+  </section>`;
+}
+function tickCountdown(){
+  const c = client(); const el = $("cd-time"); if(!c || !c.launch || !el) return;
+  const l = c.launch;
+  let ms = l.paused && l.pausedRemainingMs != null ? l.pausedRemainingMs : new Date(l.targetISO) - Date.now();
+  const banner = $("countdown-banner");
+  if(banner){ banner.classList.toggle("red", ms < 72*36e5); banner.classList.toggle("amber", ms >= 72*36e5 && ms < 7*864e5); }
+  if(ms <= 0){ el.textContent = "00 : 00 : 00 : 00"; $("cd-label").textContent = "Launch time reached 🎉"; return; }
+  const d=Math.floor(ms/864e5), h=Math.floor(ms/36e5)%24, m=Math.floor(ms/6e4)%60, s=Math.floor(ms/1e3)%60;
+  const pad=n=>String(n).padStart(2,"0");
+  el.textContent = `${pad(d)} : ${pad(h)} : ${pad(m)} : ${pad(s)}`;
+  $("cd-label").textContent = (l.paused?"Paused — ":"") + "DD : HH : MM : SS until launch";
+}
+
+function renderResearch(c){
+  const d = nicheData(c);
+  if(!d){ $("app").innerHTML = `<div class="card"><h1>Market Research — ${esc(c.niche)}</h1>
+    <p class="muted">No research saved for this niche yet. The weekly research task will fill this in, or switch back to a niche with research.</p></div>`; return; }
+  $("app").innerHTML = `
+    <h1>Market Research</h1><p class="muted" style="margin-bottom:16px">${esc(c.name)} · niche: <b>${esc(c.niche)}</b> · keywords: ${esc((d.research_keywords||[]).join(", "))}</p>
+    <h2>Competitor snapshots</h2>
+    <div class="grid2" style="margin-bottom:16px">${(d.competitors||[]).map(x=>`<div class="card" style="margin:0">
+      <b>${esc(x.name)}</b><p class="muted small-text">${esc(x.bioHook)}</p>
+      <p style="margin-top:8px"><b>Winning format:</b> ${esc(x.format)}<br><b>Posting:</b> ${esc(x.frequency)}</p>
+      <h3>Recent viral angles</h3><ul style="padding-left:18px">${(x.viralAngles||[]).map(a=>`<li>${esc(a)}</li>`).join("")}</ul></div>`).join("")}</div>
+    <div class="card"><h2>Audience pain points & FAQ bank</h2>
+      ${(d.painPoints||[]).map(g=>`<h3>${esc(g.pillar)}</h3><ul style="padding-left:18px">${g.items.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>`).join("")}</div>
+    <div class="card"><h2>Weekly niche trends</h2>
+      <ul style="padding-left:18px">${(d.trends||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ul></div>`;
+}
+function renderHooks(c){
+  const d = nicheData(c);
+  if(!d){ $("app").innerHTML = `<div class="card"><h1>Hook & Hashtag Bank — ${esc(c.niche)}</h1>
+    <p class="muted">No hooks saved for this niche yet. The weekly research task will fill this in.</p></div>`; return; }
+  const copyRow = t => `<div class="copy-item"><span>${esc(t)}</span><button class="small" onclick="copyText(${JSON.stringify(t).replace(/"/g,"&quot;")},'Copied')">Copy</button></div>`;
+  $("app").innerHTML = `
+    <h1>Hook & Hashtag Bank</h1><p class="muted" style="margin-bottom:16px">${esc(c.name)} · niche: <b>${esc(c.niche)}</b></p>
+    ${Object.entries(d.hooks||{}).map(([cat,items])=>`<div class="card"><h2>${esc(cat)} hooks</h2>${items.map(copyRow).join("")}</div>`).join("")}
+    <div class="card"><h2>Hashtag sets</h2>
+    ${["low","medium","high"].map(level=>{ const tags=(d.hashtags||{})[level]||[]; return `
+      <h3>${level[0].toUpperCase()+level.slice(1)} competition</h3>
+      <div class="copy-item"><span>${esc(tags.join(" "))}</span>
+      <button class="small" onclick="copyText(${JSON.stringify(tags.join(" ")).replace(/"/g,"&quot;")},'Hashtags copied')">Copy set</button></div>`;}).join("")}
+    </div>`;
+}
+
+/* ---------- post modal ---------- */
+function openPost(postId){
+  const c = client(); const p = c.posts.find(x=>x.id===postId); if(!p) return;
+  ui.openPost = postId;
+  const grad = `linear-gradient(140deg, ${(p.colors&&p.colors[0])||"#888"}, ${(p.colors&&p.colors[1])||"#444"})`;
+  const cutoff = p.caption.length > 125 ? esc(p.caption.slice(0,125)) + "… <b>more</b>" : esc(p.caption);
+  $("modal-root").innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()">
+   <div class="modal" role="dialog" aria-label="Post preview">
+    <div class="row" style="justify-content:space-between"><b>${esc(c.handle)}</b>
+      <button onclick="closeModal()">✕ Close</button></div>
+    <div class="modal-media" style="background:${grad}">${esc(p.title)}</div>
+    <div class="row"><span class="badge">${esc(p.format)}</span>
+      <span class="badge" style="color:${STATUS_COLORS[p.status]}">● ${esc(p.status)}</span>
+      <span class="muted small-text">Planned: ${esc(p.date)}</span>
+      <div class="spacer"></div>
+      <button class="small" onclick="copyCaption('${p.id}')">Copy Caption</button>
+      ${IS_ADMIN?`<button class="small danger" onclick="deletePost('${p.id}')">Delete post</button>`:""}
+    </div>
+    <h3>Caption</h3><p>${esc(p.caption)}</p>
+    <h3>First-125-character cutoff preview</h3>
+    <p class="muted">${cutoff}</p>
+    <h3>Feedback & suggestions history</h3>
+    ${(p.feedback&&p.feedback.length) ? p.feedback.map(f=>`<div class="copy-item"><span><b>${esc(f.author)}</b> <span class="muted small-text">${new Date(f.at).toLocaleString()}</span><br>${esc(f.text)}</span>
+      ${IS_ADMIN?`<button class="small danger" onclick="deleteFeedback('${p.id}','${f.id}')">Delete</button>`:""}</div>`).join("")
+      : '<p class="muted">No feedback yet.</p>'}
+    ${!IS_ADMIN?`<div class="card" style="margin:16px 0 0;background:var(--surface2)">
+      <h2>Your feedback</h2>
+      <textarea id="suggestion-box" placeholder="Suggestion / revision note…"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" onclick="submitSuggestion('${p.id}')">Submit Suggestion</button>
+        <button onclick="setPostStatus('${p.id}','Approved')" style="color:var(--green);border-color:var(--green);font-weight:700">✓ Approve Post</button>
+        <button onclick="setPostStatus('${p.id}','To Be Addressed')" style="color:var(--red);border-color:var(--red);font-weight:700">⚑ To Be Addressed</button>
+      </div></div>`:""}
+   </div></div>`;
+}
+function closeModal(){ ui.openPost = null; $("modal-root").innerHTML = ""; }
+function copyCaption(postId){ const p = client().posts.find(x=>x.id===postId); if(p) copyText(p.caption,"Caption copied"); }
+
+/* ---------- actions ---------- */
+function notify(c, text){
+  S.notifications.unshift({id:"n"+Date.now(), clientId:c.id, text, at:new Date().toISOString(), read:false});
+}
+function submitSuggestion(postId){
+  const c = client(); const p = c.posts.find(x=>x.id===postId);
+  const text = $("suggestion-box").value.trim(); if(!text){ toast("Write a suggestion first"); return; }
+  p.feedback = p.feedback || [];
+  p.feedback.push({id:"f"+Date.now(), author:c.name, text, at:new Date().toISOString()});
+  notify(c, `${c.name} suggested on "${p.title}": "${text}"`);
+  save(); openPost(postId); render(); toast("Suggestion sent to your agency ✓");
+}
+function setPostStatus(postId, status){
+  const c = client(); const p = c.posts.find(x=>x.id===postId); if(!p) return;
+  p.status = status;
+  const note = $("suggestion-box") ? $("suggestion-box").value.trim() : "";
+  if(note){ p.feedback = p.feedback||[]; p.feedback.push({id:"f"+Date.now(), author:c.name, text:note, at:new Date().toISOString()}); }
+  notify(c, `${c.name} marked "${p.title}" as ${status}${note?`: "${note}"`:""}`);
+  save(); openPost(postId); render();
+  toast(status==="Approved" ? "Post approved ✓" : "Flagged: To Be Addressed");
+}
+function deletePost(postId){
+  const c = client(); const p = c.posts.find(x=>x.id===postId);
+  if(!confirm(`Delete "${p.title}"? This cannot be undone.`)) return;
+  c.posts = c.posts.filter(x=>x.id!==postId); save(); closeModal(); render(); toast("Post deleted");
+}
+function deleteFeedback(postId, fid){
+  const p = client().posts.find(x=>x.id===postId);
+  p.feedback = (p.feedback||[]).filter(f=>f.id!==fid); save(); openPost(postId); render();
+}
+function goOverview(){ ui.view="overview"; render(); }
+function goClient(id){ ui.clientId=id; ui.view="client"; ui.filter="All"; $("sidebar").classList.remove("open"); render(); }
+function goTab(tab){ ui.tab=tab; ui.view="client"; render(); }
+function setFilter(f){ ui.filter = (ui.filter===f && f!=="All") ? "All" : f; render(); }
+function toggleAspect(){ ui.aspect = ui.aspect==="1:1" ? "4:5" : "1:1"; render(); }
+function toggleTheme(){
+  const next = document.documentElement.dataset.theme==="dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next; localStorage.setItem("portal-theme", next); renderTopbar();
+}
+function clientLink(id){ return location.origin + location.pathname + "?client=" + encodeURIComponent(id); }
+function copyClientLink(){ copyText(clientLink(client().id), "Client view link copied"); }
+function switchNiche(){
+  const c = client();
+  const custom = $("niche-custom").value.trim();
+  c.niche = custom || $("niche-select").value;
+  save(); render(); toast("Niche switched to " + c.niche);
+}
+function dragStart(ev,id){ ui.dragId=id; ev.currentTarget.classList.add("dragging"); }
+function dropOn(ev,targetId){
+  ev.preventDefault(); const c = client();
+  const from = c.posts.findIndex(p=>p.id===ui.dragId), to = c.posts.findIndex(p=>p.id===targetId);
+  if(from<0||to<0||from===to) return;
+  const [moved] = c.posts.splice(from,1); c.posts.splice(to,0,moved);
+  save(); render(); toast("Grid reordered");
+}
+/* countdown controls (admin) */
+function adjustLaunch(hours){
+  const l = client().launch;
+  if(l.paused && l.pausedRemainingMs!=null) l.pausedRemainingMs += hours*36e5;
+  else l.targetISO = new Date(new Date(l.targetISO).getTime() + hours*36e5).toISOString();
+  save(); tickCountdown(); toast("Countdown adjusted");
+}
+function restartLaunch(){
+  const l = client().launch;
+  l.paused=false; l.pausedRemainingMs=null;
+  l.targetISO = new Date(Date.now() + (l.originalDurationHours||72)*36e5).toISOString();
+  save(); render(); toast("Countdown restarted");
+}
+function togglePauseLaunch(){
+  const l = client().launch;
+  if(l.paused){ l.targetISO = new Date(Date.now() + (l.pausedRemainingMs||0)).toISOString(); l.paused=false; l.pausedRemainingMs=null; }
+  else { l.pausedRemainingMs = Math.max(0, new Date(l.targetISO)-Date.now()); l.paused=true; }
+  save(); render();
+}
+function pickLaunchDate(){
+  const v = $("launch-picker").value; if(!v){ toast("Pick a date and time first"); return; }
+  const l = client().launch; l.targetISO = new Date(v).toISOString(); l.paused=false; l.pausedRemainingMs=null;
+  save(); render(); toast("Launch date updated");
+}
+/* notifications */
+function openNotifications(){
+  $("drawer-root").innerHTML = `<div class="drawer">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Notifications</h2>
+    <button onclick="closeDrawer()">✕</button></div>
+    <button class="primary" style="margin:12px 0" onclick="markAllRead()">Mark all read</button>
+    ${S.notifications.length ? S.notifications.map(n=>`<div class="notif ${n.read?"":"unread"}">
+      <p>${esc(n.text)}</p><p class="muted small-text">${new Date(n.at).toLocaleString()}</p>
+      <div class="row" style="margin-top:6px"><button class="small" onclick="goClient('${n.clientId}');closeDrawer()">Open client</button>
+      ${n.read?"":`<button class="small" onclick="markRead('${n.id}')">Mark Read</button>`}</div></div>`).join("")
+      : '<p class="muted">No notifications yet.</p>'}
+  </div>`;
+}
+function closeDrawer(){ $("drawer-root").innerHTML=""; }
+function markRead(id){ const n=S.notifications.find(x=>x.id===id); if(n)n.read=true; save(); render(); openNotifications(); }
+function markAllRead(){ S.notifications.forEach(n=>n.read=true); save(); render(); openNotifications(); toast("All caught up ✓"); }
+/* add / delete client (admin) */
+function openAddClient(){
+  $("modal-root").innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
+    <h2>Add New Client</h2>
+    <p class="muted small-text" style="margin-bottom:12px">Creates the client and their locked share link.</p>
+    <label>Client name<input id="new-name" placeholder="e.g. Bloom Pilates Studio"></label>
+    <label style="display:block;margin-top:10px">Instagram handle<input id="new-handle" placeholder="@bloompilates"></label>
+    <label style="display:block;margin-top:10px">Niche
+      <select id="new-niche">${NICHES.map(n=>`<option>${n}</option>`).join("")}</select></label>
+    <label style="display:block;margin-top:10px">…or custom niche<input id="new-niche-custom" placeholder="Optional"></label>
+    <div class="row" style="margin-top:16px"><button class="primary" onclick="addClient()">Create client + copy link</button>
+    <button onclick="closeModal()">Cancel</button></div></div></div>`;
+}
+function addClient(){
+  const name = $("new-name").value.trim(); if(!name){ toast("Give the client a name first"); return; }
+  const id = name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") + "-" + Math.random().toString(36).slice(2,6);
+  const initials = name.split(/\s+/).slice(0,2).map(w=>w[0].toUpperCase()).join("");
+  S.clients.push({id, name, handle:$("new-handle").value.trim()||"@newclient", initials,
+    avatarColor:"#6c4bd8", niche:$("new-niche-custom").value.trim()||$("new-niche").value,
+    nicheTags:[], brandColors:["#6c4bd8","#f2a65a","#173f35","#f7ede2"],
+    bio:"New client — add a bio.", followers:"0", following:0, postCount:0,
+    audience:{demographic:"To fill in",desire:"To fill in",objection:"To fill in",voice:"To fill in"},
+    launch:{title:"First launch", targetISO:new Date(Date.now()+7*864e5).toISOString(), originalDurationHours:168, paused:false, pausedRemainingMs:null, assetsReady:0, assetsTotal:5},
+    posts:[]});
+  save(); closeModal(); goClient(id); copyText(clientLink(id), "Client created — locked link copied");
+}
+function deleteClient(){
+  const c = client();
+  if(!confirm(`Delete client "${c.name}" and all their posts? This cannot be undone.`)) return;
+  S.clients = S.clients.filter(x=>x.id!==c.id);
+  S.notifications = S.notifications.filter(n=>n.clientId!==c.id);
+  ui.clientId = S.clients[0] ? S.clients[0].id : null; ui.view="overview";
+  save(); render(); toast("Client deleted");
+}
+document.addEventListener("keydown", e=>{ if(e.key==="Escape"){ closeModal(); closeDrawer(); } });
+init();
+</script>
+</body>
+</html>
