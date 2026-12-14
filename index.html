@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agency Portal — Instagram Grid, Research & Approvals</title>
-<script src="config.js?v=20261214-6"></script>
+<script src="config.js?v=20261214-7"></script>
 <style>
 :root{--bg:#f6f6f4;--surface:#fff;--surface2:#efefec;--text:#1c1c1a;--muted:#6b6b66;--border:#e3e3de;--accent:#6c4bd8;--accent-text:#fff;--red:#d92d20;--amber:#b54708;--green:#067647;--blue:#175cd3;--shadow:0 10px 30px rgba(0,0,0,.12);--radius:14px}
 [data-theme="dark"]{--bg:#191919;--surface:#242424;--surface2:#2e2e2e;--text:#f2f2f0;--muted:#a3a39d;--border:#3a3a3a;--accent:#8b6ff0;--shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -1055,6 +1055,18 @@ function clientResearchHTML(c){
     ${highlight.summary?`<p style="margin-top:8px">${esc(highlight.summary)}</p>`:""}
     <p class="muted small-text" style="margin-top:8px">Suggested content angle: answer this question directly in your next post — it is the strongest signal in the feed below.</p>
   </div>`:""}
+  ${(c.weeklyRanking&&c.weeklyRanking.length)?`<div class="card">
+    <h2>📊 Weekly ranking — most to least suggested</h2>
+    <p class="muted small-text" style="margin-bottom:10px">Ranked every week by engagement, recency and relevance to ${esc(c.name)}.</p>
+    ${[...c.weeklyRanking].sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0)).map((x,i)=>`
+      <div class="copy-item"><span><b>#${i+1} ${esc(x.item)}</b>
+      ${x.trend?`<span class="badge">${esc(x.trend)}</span>`:""}
+      <span class="row" style="margin-top:5px">${sourceBadge(x.source)}
+      ${x.score?`<span class="badge">Score ${esc(x.score)}</span>`:""}</span>
+      ${x.note?`<br><span class="muted small-text">${esc(x.note)}</span>`:""}</span>
+      ${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener"><button class="small">Open ↗</button></a>`:""}
+      </div>`).join("")}
+  </div>`:""}
   <div class="card">
     <h2>💬 Real questions & pain points — sourced feed</h2>
     <p class="muted small-text" style="margin-bottom:12px">From Reddit, Quora, Facebook and the wider web, refreshed by scheduled research. Every item links to its source.</p>
@@ -1075,6 +1087,7 @@ function openClientResearchEditor(){
   ui.openPost = "client-research-editor";
   const comps = (c.competitorStudy||[]).map(x=>[x.name,x.profileUrl,x.mostViewedPostUrl,x.mostViewedViews,x.mostViewedDate,x.whyItWorked,x.notes].join(" | ")).join("\n");
   const feed = (c.sourceFeed||[]).map(x=>[x.source,x.question,x.url,x.date,x.engagement,x.score,x.summary,x.highlight?"highlight":""].join(" | ")).join("\n");
+  const ranking = (c.weeklyRanking||[]).map(x=>[x.item,x.score,x.source,x.url,x.trend,x.note].join(" | ")).join("\n");
   $("modal-root").innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">✎ Competitors & sources — ${esc(c.name)}</h2>
     <button onclick="closeModal()">✕ Close</button></div>
@@ -1085,6 +1098,9 @@ function openClientResearchEditor(){
       <label class="full">Sourced questions & pain points — one per line:<br>
       <span class="muted small-text">Source | question | link | date | engagement | score 1-100 | summary | highlight (optional, marks the ⭐ most suggested)</span>
       <textarea id="cr-feed" style="min-height:150px" placeholder="Reddit | Where can I order a custom birthday cake that isn't dry? | https://reddit.com/... | 2026-12-12 | 340 upvotes | 92 | People keep asking for moist, not-too-sweet cakes | highlight">${esc(feed)}</textarea></label>
+      <label class="full">Weekly ranking, most to least — one per line:<br>
+      <span class="muted small-text">Item / pain point | score 1-100 | source | link | trend (↑ rising, → steady, ↓ falling) | note</span>
+      <textarea id="cr-ranking" style="min-height:110px" placeholder="Custom cakes that aren't dry | 94 | Reddit | https://reddit.com/... | ↑ rising | Asked 3x this week">${esc(ranking)}</textarea></label>
     </div>
     <div class="row" style="margin-top:16px">
       <button class="primary" onclick="saveClientResearchEditor()">Save competitor study & feed</button>
@@ -1105,6 +1121,10 @@ function saveClientResearchEditor(){
     return {source:parts[0]||"Web",question:parts[1]||"",url:parts[2]||"",date:parts[3]||"",
       engagement:parts[4]||"",score:Number(parts[5])||0,summary:parts[6]||"",
       highlight:/highlight/i.test(parts[7]||"")};}).filter(x=>x.question);
+  c.weeklyRanking = lines("cr-ranking").map(line=>{
+    const parts = line.split("|").map(s=>(s||"").trim());
+    return {item:parts[0]||"",score:Number(parts[1])||0,source:parts[2]||"Web",url:parts[3]||"",trend:parts[4]||"",note:parts[5]||""};
+  }).filter(x=>x.item).sort((a,b)=>b.score-a.score);
   save(); closeModal(); render(); toast("Competitor study & feed saved ✓");
 }
 
