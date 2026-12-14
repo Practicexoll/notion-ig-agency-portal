@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agency Portal — Instagram Grid, Research & Approvals</title>
-<script src="config.js?v=20261214-4"></script>
+<script src="config.js?v=20261214-5"></script>
 <style>
 :root{--bg:#f6f6f4;--surface:#fff;--surface2:#efefec;--text:#1c1c1a;--muted:#6b6b66;--border:#e3e3de;--accent:#6c4bd8;--accent-text:#fff;--red:#d92d20;--amber:#b54708;--green:#067647;--blue:#175cd3;--shadow:0 10px 30px rgba(0,0,0,.12);--radius:14px}
 [data-theme="dark"]{--bg:#191919;--surface:#242424;--surface2:#2e2e2e;--text:#f2f2f0;--muted:#a3a39d;--border:#3a3a3a;--accent:#8b6ff0;--shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -136,6 +136,9 @@ CFG.supabaseKey = CFG.supabasePublishableKey || CFG.supabaseAnonKey || "";
 const BACKEND_ON = !!(CFG.supabaseUrl && CFG.supabaseKey);
 const params = new URLSearchParams(location.search);
 const IS_ADMIN = params.get("role") === "admin";
+const CLIENT_TOKEN = params.get("t") || "";
+let SESSION = null;
+try{ SESSION = JSON.parse(localStorage.getItem("portal-session")||"null"); }catch(e){}
 const STATUSES = ["Drafting","Needs Approval","To Be Addressed","Approved","Scheduled","Published"];
 const STATUS_COLORS = {"Drafting":"#98a2b3","Needs Approval":"#f79009","To Be Addressed":"#d92d20","Approved":"#12b76a","Scheduled":"#6941c6","Published":"#175cd3"};
 const NICHES = ["Fitness Coaching","Skincare & Beauty","Real Estate","Cafes & Restaurants"];
@@ -155,9 +158,12 @@ async function copyText(t,msg){ try{ await navigator.clipboard.writeText(t); toa
   catch(e){ const ta=document.createElement("textarea"); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast(msg||"Copied"); } }
 
 /* ---------- persistence: shared backend (Supabase) + localStorage fallback ---------- */
-function sbHeaders(){ return {"apikey":CFG.supabaseKey,"Content-Type":"application/json"}; }
+function sbHeaders(){ const h = {"apikey":CFG.supabaseKey,"Content-Type":"application/json"};
+  if(SESSION && SESSION.access_token) h["Authorization"] = "Bearer " + SESSION.access_token; return h; }
 async function backendLoad(){
-  const r = await fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/rest/v1/portal_state?id=eq.main&select=data,updated_at",{headers:sbHeaders()});
+  let r = await fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/rest/v1/portal_state?id=eq.main&select=data,updated_at",{headers:sbHeaders()});
+  if(r.status===401 && await refreshSession())
+    r = await fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/rest/v1/portal_state?id=eq.main&select=data,updated_at",{headers:sbHeaders()});
   if(!r.ok) throw new Error("backend load "+r.status);
   const rows = await r.json();
   return rows[0] || null;
@@ -170,6 +176,7 @@ async function backendSave(){
   const rows = await r.json(); if(rows[0]) lastRemoteUpdate = rows[0].updated_at;
 }
 function save(){
+  if(CLIENT_TOKEN && !IS_ADMIN) return; // client writes go through the locked RPC
   try{ localStorage.setItem("portal-state-v1", JSON.stringify(S)); }catch(e){}
   if(BACKEND_ON){ clearTimeout(saveTimer); saveTimer=setTimeout(()=>backendSave().catch(()=>toast("Could not reach shared backend — saved on this device")),400); }
 }
@@ -180,6 +187,18 @@ async function loadJSON(name, fallback){
 async function init(){
   document.documentElement.dataset.theme = localStorage.getItem("portal-theme") || "light";
   R = await loadJSON("research.json", FALLBACK_RESEARCH) || {niches:{}};
+  if(BACKEND_ON && IS_ADMIN && !SESSION){ renderLogin(); return; }
+  if(BACKEND_ON && !IS_ADMIN && !CLIENT_TOKEN){
+    $("sidebar").style.display = "none"; $("topbar").innerHTML = "";
+    $("app").innerHTML = `<div class="card" style="max-width:480px;margin:8vh auto">
+      <h1>Private link needed</h1>
+      <p class="muted">Client portals now use a private link. Please ask your agency to send you your personal link.</p></div>`;
+    return;
+  }
+  if(BACKEND_ON && !IS_ADMIN && CLIENT_TOKEN){
+    const ok = await loadClientPortal();
+    if(ok){ render(); setInterval(tickCountdown,1000); setInterval(pollClientPortal,15000); return; }
+  }
   const seed = await loadJSON("clients.json", FALLBACK_CLIENTS) || {clients:[],notifications:[]};
   let loaded = false;
   if(BACKEND_ON){
@@ -201,6 +220,7 @@ async function init(){
   if(BACKEND_ON) setInterval(pollBackend, 15000);
 }
 async function pollBackend(){
+  if(!IS_ADMIN) return;
   if(ui.openPost || document.activeElement && ["TEXTAREA","INPUT"].includes(document.activeElement.tagName)) return;
   try{ const row = await backendLoad();
     if(row && row.updated_at !== lastRemoteUpdate){ S = row.data; if(S.research) R = S.research; lastRemoteUpdate = row.updated_at; render(); toast("Updated — new client activity"); }
@@ -228,7 +248,8 @@ function renderSidebar(){
       </button>`).join("") || '<p class="muted small-text">No clients match.</p>'}</div>
     <div class="spacer"></div>
     <button class="primary" onclick="openAddClient()">＋ Add New Client</button>
-    <p class="muted small-text">${BACKEND_ON ? "Shared backend connected" : "Demo mode: this browser only"}<br>Admin link: add <b>?role=admin</b></p>`;
+    <p class="muted small-text">${BACKEND_ON ? "Shared backend connected" : "Demo mode: this browser only"}<br>Admin link: add <b>?role=admin</b></p>
+    ${SESSION?`<button class="small" onclick="adminLogout()">Log out (${esc(SESSION.email||"admin")})</button>`:""}`;
 }
 function renderTopbar(){
   const c = client();
@@ -467,7 +488,13 @@ function copyCaption(postId){ const p = client().posts.find(x=>x.id===postId); i
 function notify(c, text){
   S.notifications.unshift({id:"n"+Date.now(), clientId:c.id, text, at:new Date().toISOString(), read:false});
 }
-function submitSuggestion(postId){
+async function submitSuggestion(postId){
+  if(CLIENT_TOKEN && !IS_ADMIN){
+    const text = $("suggestion-box").value.trim(); if(!text){ toast("Write a suggestion first"); return; }
+    const ok = await clientRpc("suggest", postId, text);
+    if(ok){ await loadClientPortal(); render(); openPost(postId); toast("Suggestion sent to your agency ✓"); }
+    return;
+  }
   const c = client(); const p = c.posts.find(x=>x.id===postId);
   const text = $("suggestion-box").value.trim(); if(!text){ toast("Write a suggestion first"); return; }
   p.feedback = p.feedback || [];
@@ -475,7 +502,14 @@ function submitSuggestion(postId){
   notify(c, `${c.name} suggested on "${p.title}": "${text}"`);
   save(); openPost(postId); render(); toast("Suggestion sent to your agency ✓");
 }
-function setPostStatus(postId, status){
+async function setPostStatus(postId, status){
+  if(CLIENT_TOKEN && !IS_ADMIN){
+    const note = $("suggestion-box") ? $("suggestion-box").value.trim() : "";
+    const ok = await clientRpc(status==="Approved" ? "approve" : "address", postId, note);
+    if(ok){ await loadClientPortal(); render(); openPost(postId);
+      toast(status==="Approved" ? "Post approved ✓" : "Flagged: To Be Addressed"); }
+    return;
+  }
   const c = client(); const p = c.posts.find(x=>x.id===postId); if(!p) return;
   p.status = status;
   const note = $("suggestion-box") ? $("suggestion-box").value.trim() : "";
@@ -502,7 +536,9 @@ function toggleTheme(){
   const next = document.documentElement.dataset.theme==="dark" ? "light" : "dark";
   document.documentElement.dataset.theme = next; localStorage.setItem("portal-theme", next); renderTopbar();
 }
-function clientLink(id){ return location.origin + location.pathname + "?client=" + encodeURIComponent(id); }
+function clientLink(id){ const c = S.clients.find(x=>x.id===id);
+  return location.origin + location.pathname + "?client=" + encodeURIComponent(id) +
+    (c && c.shareToken ? "&t=" + encodeURIComponent(c.shareToken) : ""); }
 function copyClientLink(){ copyText(clientLink(client().id), "Client view link copied"); }
 function switchNiche(){
   const c = client();
@@ -721,8 +757,9 @@ function deleteEditedPost(){
 }
 
 /* ---------- share client link (admin) ---------- */
-function openShareClient(clientId){
+async function openShareClient(clientId){
   const c = S.clients.find(x=>x.id===(clientId||ui.clientId)) || client(); if(!c) return;
+  if(BACKEND_ON && IS_ADMIN && !c.shareToken) await ensureShareToken(c, false);
   ui.openPost = "share";
   const link = clientLink(c.id);
   const msg = `Hi ${c.name}! Here's your private content portal — you can preview your Instagram grid, approve posts, and leave suggestions here: ${link}`;
@@ -738,6 +775,7 @@ function openShareClient(clientId){
       <button onclick="shareVia('email','${esc(c.name)}')">Email</button>
       <button onclick="shareVia('sms')">SMS</button>
       <button onclick="window.open(document.getElementById('share-link').value,'_blank')">Open client view</button>
+      ${BACKEND_ON?`<button class="danger" onclick="regenerateShareToken('${c.id}')">Regenerate link (revokes old)</button>`:""}
     </div></div></div>`;
 }
 function shareVia(kind, name){
@@ -867,6 +905,116 @@ function saveResearchEditor(){
   d.hashtags = {low:tagList("re-tags-low"), medium:tagList("re-tags-medium"), high:tagList("re-tags-high")};
   S.research = R;
   save(); closeModal(); render(); toast("Research & hooks saved ✓");
+}
+
+/* ---------- admin login + private client links ---------- */
+function renderLogin(){
+  $("sidebar").style.display = "none";
+  $("topbar").innerHTML = `<span class="backend live">● Shared backend live</span><div class="spacer"></div>
+    <button onclick="toggleTheme()">${document.documentElement.dataset.theme==="dark"?"☀️ Light":"🌙 Dark"}</button>`;
+  $("app").innerHTML = `<div class="card" style="max-width:440px;margin:8vh auto">
+    <h1>Agency login</h1>
+    <p class="muted" style="margin-bottom:14px">Sign in with the admin user you created in Supabase
+    (Authentication → Users). Clients never see this screen — they use their private link.</p>
+    <label>Email<input id="login-email" type="email" autocomplete="username"></label>
+    <label style="display:block;margin-top:10px">Password<input id="login-password" type="password" autocomplete="current-password"
+      onkeydown="if(event.key==='Enter')adminLogin()"></label>
+    <button class="primary" style="margin-top:16px;width:100%" onclick="adminLogin()">Log in</button>
+    <p class="small-text muted" id="login-error" style="margin-top:10px"></p></div>`;
+}
+async function adminLogin(){
+  const email = $("login-email").value.trim(), password = $("login-password").value;
+  if(!email || !password){ $("login-error").textContent = "Enter your email and password."; return; }
+  try{
+    const r = await fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/auth/v1/token?grant_type=password",{
+      method:"POST", headers:{"apikey":CFG.supabaseKey,"Content-Type":"application/json"},
+      body:JSON.stringify({email,password})});
+    const data = await r.json();
+    if(!r.ok || !data.access_token) throw new Error(data.error_description || data.msg || "Login failed");
+    SESSION = {access_token:data.access_token, refresh_token:data.refresh_token,
+      expires_at:data.expires_at, email:(data.user&&data.user.email)||email};
+    localStorage.setItem("portal-session", JSON.stringify(SESSION));
+    location.reload();
+  }catch(e){ $("login-error").textContent = "Could not log in: " + e.message +
+    ". Check the email/password, and that the user exists in Supabase Authentication → Users."; }
+}
+function adminLogout(){ SESSION = null; localStorage.removeItem("portal-session"); location.reload(); }
+async function refreshSession(){
+  if(!SESSION || !SESSION.refresh_token) return false;
+  try{
+    const r = await fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/auth/v1/token?grant_type=refresh_token",{
+      method:"POST", headers:{"apikey":CFG.supabaseKey,"Content-Type":"application/json"},
+      body:JSON.stringify({refresh_token:SESSION.refresh_token})});
+    const data = await r.json();
+    if(!r.ok || !data.access_token) return false;
+    SESSION.access_token = data.access_token; SESSION.refresh_token = data.refresh_token;
+    SESSION.expires_at = data.expires_at;
+    localStorage.setItem("portal-session", JSON.stringify(SESSION));
+    return true;
+  }catch(e){ return false; }
+}
+async function loadClientPortal(){
+  try{
+    const r = await fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/rest/v1/rpc/get_client_portal",{
+      method:"POST", headers:sbHeaders(), body:JSON.stringify({p_token:CLIENT_TOKEN})});
+    if(!r.ok) throw new Error("invalid link");
+    const data = await r.json();
+    const c = data.client;
+    S = {clients:[c], notifications:[],
+      research:{niches:{[c.niche]:data.research||{}}}};
+    R = S.research; ui.clientId = c.id; ui.view = "client";
+    return true;
+  }catch(e){
+    $("sidebar").style.display = "none"; $("topbar").innerHTML = "";
+    $("app").innerHTML = `<div class="card" style="max-width:480px;margin:8vh auto">
+      <h1>This link isn't valid</h1>
+      <p class="muted">It may have been replaced with a newer link. Please ask your agency to send you a fresh one.</p></div>`;
+    return false;
+  }
+}
+async function pollClientPortal(){
+  if(ui.openPost || document.activeElement && ["TEXTAREA","INPUT"].includes(document.activeElement.tagName)) return;
+  const before = JSON.stringify(S.clients[0]||{});
+  if(await loadClientPortal() && JSON.stringify(S.clients[0]||{}) !== before) render();
+}
+async function clientRpc(action, postId, text){
+  try{
+    const r = await fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/rest/v1/rpc/client_submit",{
+      method:"POST", headers:sbHeaders(),
+      body:JSON.stringify({p_token:CLIENT_TOKEN,p_post_id:postId,p_action:action,p_text:text||""})});
+    if(!r.ok) throw new Error(await r.text());
+    return true;
+  }catch(e){ toast("Could not send — check your connection and try again"); return false; }
+}
+function randomToken(){
+  const bytes = new Uint8Array(24); crypto.getRandomValues(bytes);
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+async function sha256Hex(text){
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function ensureShareToken(c, regenerate){
+  if(!c.shareToken || regenerate) c.shareToken = randomToken();
+  save();
+  try{
+    const hash = await sha256Hex(c.shareToken);
+    const r = await fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/rest/v1/client_access",{
+      method:"POST", headers:{...sbHeaders(),"Prefer":"resolution=merge-duplicates"},
+      body:JSON.stringify({client_id:c.id, token_hash:hash})});
+    if(!r.ok) throw new Error(await r.text());
+    return true;
+  }catch(e){
+    toast("Private link not registered yet — run the hardening SQL in Supabase first");
+    return false;
+  }
+}
+async function regenerateShareToken(clientId){
+  const c = S.clients.find(x=>x.id===clientId); if(!c) return;
+  if(!confirm("Generate a new private link for " + c.name + "? The old link will stop working.")) return;
+  const ok = await ensureShareToken(c, true);
+  closeModal(); openShareClient(c.id);
+  if(ok) toast("New private link created — old link revoked");
 }
 
 init();

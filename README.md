@@ -79,6 +79,18 @@ to the shared backend and updates the grid + client approval view.
 Auto-posting to Instagram is separate: link the Instagram account in
 Muse and ask Muse to schedule approved posts.
 
+## Access hardening (before sending a real client link)
+
+1. In Supabase, open **Authentication → Users → Add user** and create
+   your admin login (email + password, tick auto-confirm if shown).
+2. In **Authentication → Sign In / Providers → Email**, turn OFF
+   "Allow new users to sign up" so nobody else can create an account.
+3. Paste `supabase-hardening.sql` into the SQL Editor and Run it.
+   This locks the data table to your signed-in admin only.
+4. Open the admin view and log in. Use **Share Client Link** — each
+   client gets a private unguessable link; regenerating revokes the old.
+   Old `?client=` links without the private token stop working.
+
 ## Files
 
 - `index.html` — the whole app (design + logic in one file)
@@ -86,3 +98,4 @@ Muse and ask Muse to schedule approved posts.
 - `research.json` — research + hooks for 4 niches
 - `config.js` — your Supabase URL + publishable key go here
 - `supabase-setup.sql` — one-paste database setup
+- `supabase-hardening.sql` — admin-only data + private client links
