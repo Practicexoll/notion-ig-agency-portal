@@ -6,6 +6,6 @@
 // this key. Never paste a secret key (sb_secret_) here.
 // Leave both blank to run in demo mode (data saved in this browser only).
 window.PORTAL_CONFIG = {
-  supabaseUrl: "",
-  supabasePublishableKey: ""
+  supabaseUrl: "https://abzkboejltbvagouuebs.supabase.co",
+  supabasePublishableKey: "sb_publishable_VmJYcvT1Hb10e8LAcW_WIA_wL7HK0R9"
 };
