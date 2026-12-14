@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agency Portal — Instagram Grid, Research & Approvals</title>
-<script src="config.js?v=20261214-3"></script>
+<script src="config.js?v=20261214-4"></script>
 <style>
 :root{--bg:#f6f6f4;--surface:#fff;--surface2:#efefec;--text:#1c1c1a;--muted:#6b6b66;--border:#e3e3de;--accent:#6c4bd8;--accent-text:#fff;--red:#d92d20;--amber:#b54708;--green:#067647;--blue:#175cd3;--shadow:0 10px 30px rgba(0,0,0,.12);--radius:14px}
 [data-theme="dark"]{--bg:#191919;--surface:#242424;--surface2:#2e2e2e;--text:#f2f2f0;--muted:#a3a39d;--border:#3a3a3a;--accent:#8b6ff0;--shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -192,6 +192,8 @@ async function init(){
     try{ const local = JSON.parse(localStorage.getItem("portal-state-v1")||"null"); if(local && local.clients) S = local; else S = seed; }
     catch(e){ S = seed; }
   }
+  if(S.research && S.research.niches) R = S.research;
+  else { S.research = R; if(BACKEND_ON) save(); }
   if(!ui.clientId || !S.clients.some(c=>c.id===ui.clientId)) ui.clientId = S.clients[0] ? S.clients[0].id : null;
   if(!IS_ADMIN) ui.view = "client";
   render();
@@ -201,7 +203,7 @@ async function init(){
 async function pollBackend(){
   if(ui.openPost || document.activeElement && ["TEXTAREA","INPUT"].includes(document.activeElement.tagName)) return;
   try{ const row = await backendLoad();
-    if(row && row.updated_at !== lastRemoteUpdate){ S = row.data; lastRemoteUpdate = row.updated_at; render(); toast("Updated — new client activity"); }
+    if(row && row.updated_at !== lastRemoteUpdate){ S = row.data; if(S.research) R = S.research; lastRemoteUpdate = row.updated_at; render(); toast("Updated — new client activity"); }
   }catch(e){}
 }
 
@@ -222,6 +224,7 @@ function renderSidebar(){
         <span class="avatar" style="background:${esc(c.avatarColor)}">${esc(c.initials)}</span>
         <span class="meta"><span class="name">${esc(c.name)}</span><br><span class="badge">${esc(c.niche)}</span></span>
         ${unreadFor(c.id)?`<span class="pill">${unreadFor(c.id)}</span>`:""}
+        <span title="Share client link" style="font-size:16px;padding:4px" onclick="event.stopPropagation();openShareClient('${c.id}')">🔗</span>
       </button>`).join("") || '<p class="muted small-text">No clients match.</p>'}</div>
     <div class="spacer"></div>
     <button class="primary" onclick="openAddClient()">＋ Add New Client</button>
@@ -239,7 +242,7 @@ function renderTopbar(){
     <span class="backend ${BACKEND_ON?"live":""}">${BACKEND_ON?"● Shared backend live":"○ Demo mode (this browser only)"}</span>
     ${IS_ADMIN&&c?`<select onchange="goClient(this.value)" aria-label="Client switcher">
       ${S.clients.map(x=>`<option value="${x.id}" ${x.id===c.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select>
-    <button onclick="copyClientLink()">Copy Client View Link</button>
+    <button class="primary" onclick="openShareClient()">🔗 Share Client Link</button>
     <button class="bell" onclick="openNotifications()" aria-label="Notifications">🔔${unreadTotal()?`<span class="pill">${unreadTotal()}</span>`:""}</button>`:""}
     <button onclick="toggleTheme()" aria-label="Toggle light or dark mode">${document.documentElement.dataset.theme==="dark"?"☀️ Light":"🌙 Dark"}</button>`;
 }
@@ -277,7 +280,9 @@ function renderOverview(){
       <td><div class="progress"><div style="width:${approvalPct(c)}%;background:var(--green)"></div></div><span class="small-text muted">${approvalPct(c)}% approved/published</span></td>
       <td>${c.launch?`${esc(c.launch.title)}<br><span class="small-text muted">${new Date(c.launch.targetISO).toLocaleString()} (${Math.max(0,Math.ceil(daysUntil(c.launch.targetISO)))}d)</span>`:"—"}</td>
       <td>${unreadFor(c.id)?`<span class="pill">${unreadFor(c.id)}</span>`:'<span class="muted">0</span>'}</td>
-      <td><button class="small primary" onclick="goClient('${c.id}')">Open grid</button></td></tr>`).join("")}</tbody></table></div></div>`;
+      <td><div class="row"><button class="small primary" onclick="goClient('${c.id}')">Open grid</button>
+      <button class="small" onclick="openShareClient('${c.id}')">🔗 Share</button>
+      <button class="small" onclick="openClientEditor('${c.id}')">✎ Edit</button></div></td></tr>`).join("")}</tbody></table></div></div>`;
 }
 function nicheData(c){ return (R.niches && R.niches[c.niche]) || null; }
 function renderGrid(c){
@@ -297,7 +302,9 @@ function renderGrid(c){
   $("app").innerHTML = `
   <div class="card">
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(c.name)} — niche & audience</h2>
-    <span class="badge">${esc(c.niche)}</span></div>
+    <span class="row"><span class="badge">${esc(c.niche)}</span>
+    ${IS_ADMIN?`<button class="small" onclick="openClientEditor('${c.id}')">✎ Edit client</button>
+    <button class="small primary" onclick="openShareClient('${c.id}')">🔗 Share client link</button>`:""}</span></div>
     <div class="chips" style="margin:10px 0">${(c.nicheTags||[]).map(t=>`<span class="badge">${esc(t)}</span>`).join("")}</div>
     <div class="row"><span class="small-text muted"><b>Brand colours</b></span>
       <span class="swatches">${(c.brandColors||[]).map(col=>`<span class="swatch" title="${esc(col)}" style="background:${esc(col)}"></span>`).join("")}</span></div>
@@ -391,7 +398,7 @@ function renderResearch(c){
   if(!d){ $("app").innerHTML = `<div class="card"><h1>Market Research — ${esc(c.niche)}</h1>
     <p class="muted">No research saved for this niche yet. The weekly research task will fill this in, or switch back to a niche with research.</p></div>`; return; }
   $("app").innerHTML = `
-    <h1>Market Research</h1><p class="muted" style="margin-bottom:16px">${esc(c.name)} · niche: <b>${esc(c.niche)}</b> · keywords: ${esc((d.research_keywords||[]).join(", "))}</p>
+    <div class="row" style="justify-content:space-between"><h1>Market Research</h1>${IS_ADMIN?`<button class="primary" onclick="openResearchEditor()">✎ Edit research & hooks</button>`:""}</div><p class="muted" style="margin-bottom:16px">${esc(c.name)} · niche: <b>${esc(c.niche)}</b> · keywords: ${esc((d.research_keywords||[]).join(", "))}</p>
     <h2>Competitor snapshots</h2>
     <div class="grid2" style="margin-bottom:16px">${(d.competitors||[]).map(x=>`<div class="card" style="margin:0">
       <b>${esc(x.name)}</b><p class="muted small-text">${esc(x.bioHook)}</p>
@@ -408,7 +415,7 @@ function renderHooks(c){
     <p class="muted">No hooks saved for this niche yet. The weekly research task will fill this in.</p></div>`; return; }
   const copyRow = t => `<div class="copy-item"><span>${esc(t)}</span><button class="small" onclick="copyText(${JSON.stringify(t).replace(/"/g,"&quot;")},'Copied')">Copy</button></div>`;
   $("app").innerHTML = `
-    <h1>Hook & Hashtag Bank</h1><p class="muted" style="margin-bottom:16px">${esc(c.name)} · niche: <b>${esc(c.niche)}</b></p>
+    <div class="row" style="justify-content:space-between"><h1>Hook & Hashtag Bank</h1>${IS_ADMIN?`<button class="primary" onclick="openResearchEditor()">✎ Edit research & hooks</button>`:""}</div><p class="muted" style="margin-bottom:16px">${esc(c.name)} · niche: <b>${esc(c.niche)}</b></p>
     ${Object.entries(d.hooks||{}).map(([cat,items])=>`<div class="card"><h2>${esc(cat)} hooks</h2>${items.map(copyRow).join("")}</div>`).join("")}
     <div class="card"><h2>Hashtag sets</h2>
     ${["low","medium","high"].map(level=>{ const tags=(d.hashtags||{})[level]||[]; return `
@@ -711,6 +718,155 @@ function deleteEditedPost(){
   const p = (c.posts||[]).find(x=>x.id===ui.editPostId); if(!p) return;
   if(!confirm(`Delete "${p.title}"? This cannot be undone.`)) return;
   c.posts = c.posts.filter(x=>x.id!==p.id); save(); closeModal(); render(); toast("Post deleted");
+}
+
+/* ---------- share client link (admin) ---------- */
+function openShareClient(clientId){
+  const c = S.clients.find(x=>x.id===(clientId||ui.clientId)) || client(); if(!c) return;
+  ui.openPost = "share";
+  const link = clientLink(c.id);
+  const msg = `Hi ${c.name}! Here's your private content portal — you can preview your Instagram grid, approve posts, and leave suggestions here: ${link}`;
+  $("modal-root").innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">🔗 Share ${esc(c.name)}'s client view</h2>
+    <button onclick="closeModal()">✕ Close</button></div>
+    <p class="muted small-text" style="margin:10px 0">This locked link shows only ${esc(c.name)}'s grid, research and approvals — no sidebar, no other clients, no delete buttons. Paste it into their Notion page with /embed, or send it directly:</p>
+    <label>Client link<input id="share-link" readonly value="${esc(link)}" onclick="this.select()"></label>
+    <label style="display:block;margin-top:12px">Message<textarea id="share-msg">${esc(msg)}</textarea></label>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" onclick="copyText(document.getElementById('share-link').value,'Client link copied')">Copy link</button>
+      <button onclick="shareVia('whatsapp')">WhatsApp</button>
+      <button onclick="shareVia('email','${esc(c.name)}')">Email</button>
+      <button onclick="shareVia('sms')">SMS</button>
+      <button onclick="window.open(document.getElementById('share-link').value,'_blank')">Open client view</button>
+    </div></div></div>`;
+}
+function shareVia(kind, name){
+  const msg = encodeURIComponent($("share-msg").value);
+  const url = kind==="whatsapp" ? "https://wa.me/?text="+msg
+    : kind==="email" ? "mailto:?subject="+encodeURIComponent("Your content portal"+(name?" — "+name:""))+"&body="+msg
+    : "sms:?&body="+msg;
+  window.open(url,"_blank");
+}
+
+/* ---------- edit client profile (admin) ---------- */
+function openClientEditor(clientId){
+  const c = S.clients.find(x=>x.id===(clientId||ui.clientId)) || client(); if(!c) return;
+  ui.editClientId = c.id; ui.openPost = "client-editor";
+  const a = c.audience||{}, l = c.launch||{};
+  const dt = l.targetISO ? String(l.targetISO).slice(0,16) : "";
+  $("modal-root").innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">✎ Edit client</h2>
+    <button onclick="closeModal()">✕ Close</button></div>
+    <div class="form-grid" style="margin-top:14px">
+      <label>Client name<input id="ce-name" value="${esc(c.name)}"></label>
+      <label>Instagram handle<input id="ce-handle" value="${esc(c.handle)}"></label>
+      <label>Niche<select id="ce-niche">${[...new Set([...NICHES,...Object.keys(R.niches||{}),c.niche])].map(n=>`<option ${n===c.niche?"selected":""}>${esc(n)}</option>`).join("")}</select></label>
+      <label>…or custom niche<input id="ce-niche-custom" placeholder="Optional — overrides the list"></label>
+      <label class="full">Niche tags (comma separated)<input id="ce-tags" value="${esc((c.nicheTags||[]).join(", "))}"></label>
+      <label class="full">Bio<textarea id="ce-bio">${esc(c.bio)}</textarea></label>
+      <label>Followers<input id="ce-followers" value="${esc(c.followers)}"></label>
+      <label>Following<input id="ce-following" type="number" value="${esc(c.following??0)}"></label>
+      <label>Post count<input id="ce-postcount" type="number" value="${esc(c.postCount??0)}"></label>
+      <label>Avatar colour<input id="ce-color" type="color" value="${esc(c.avatarColor||"#6c4bd8")}"></label>
+      <label class="full">Brand colours (comma separated hex)<input id="ce-brand" value="${esc((c.brandColors||[]).join(", "))}"></label>
+      <label>Target demographic<textarea id="ce-demo">${esc(a.demographic)}</textarea></label>
+      <label>Core desire<textarea id="ce-desire">${esc(a.desire)}</textarea></label>
+      <label>Biggest objection<textarea id="ce-objection">${esc(a.objection)}</textarea></label>
+      <label>Brand voice<textarea id="ce-voice">${esc(a.voice)}</textarea></label>
+      <label>Launch title<input id="ce-launch-title" value="${esc(l.title||"")}"></label>
+      <label>Launch date & time<input id="ce-launch-date" type="datetime-local" value="${esc(dt)}"></label>
+      <label>Launch posts ready<input id="ce-ready" type="number" value="${esc(l.assetsReady??0)}"></label>
+      <label>Launch posts total<input id="ce-total" type="number" value="${esc(l.assetsTotal??5)}"></label>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" onclick="saveClientEditor()">Save client</button>
+      <button onclick="closeModal();openShareClient('${c.id}')">🔗 Share link</button>
+      <button class="danger" onclick="ui.clientId='${c.id}';deleteClient()">Delete client</button>
+      <button onclick="closeModal()">Cancel</button>
+    </div></div></div>`;
+}
+function saveClientEditor(){
+  const c = S.clients.find(x=>x.id===ui.editClientId); if(!c) return;
+  const name = $("ce-name").value.trim(); if(!name){ toast("Client needs a name"); return; }
+  c.name = name;
+  c.initials = name.split(/\s+/).slice(0,2).map(w=>w[0].toUpperCase()).join("");
+  c.handle = $("ce-handle").value.trim();
+  c.niche = $("ce-niche-custom").value.trim() || $("ce-niche").value;
+  c.nicheTags = $("ce-tags").value.split(",").map(s=>s.trim()).filter(Boolean);
+  c.bio = $("ce-bio").value.trim();
+  c.followers = $("ce-followers").value.trim();
+  c.following = Number($("ce-following").value)||0;
+  c.postCount = Number($("ce-postcount").value)||0;
+  c.avatarColor = $("ce-color").value;
+  c.brandColors = $("ce-brand").value.split(",").map(s=>s.trim()).filter(Boolean);
+  c.audience = {demographic:$("ce-demo").value.trim(), desire:$("ce-desire").value.trim(),
+    objection:$("ce-objection").value.trim(), voice:$("ce-voice").value.trim()};
+  c.launch = c.launch || {paused:false,pausedRemainingMs:null,originalDurationHours:168};
+  c.launch.title = $("ce-launch-title").value.trim() || "Launch";
+  if($("ce-launch-date").value) c.launch.targetISO = new Date($("ce-launch-date").value).toISOString();
+  c.launch.assetsReady = Number($("ce-ready").value)||0;
+  c.launch.assetsTotal = Number($("ce-total").value)||0;
+  ensureNicheResearch(c.niche);
+  ui.clientId = c.id; save(); closeModal(); render(); toast("Client saved ✓");
+}
+function ensureNicheResearch(niche){
+  S.research = S.research || R; R = S.research; R.niches = R.niches || {};
+  if(!R.niches[niche]) R.niches[niche] = {research_keywords:[],competitors:[],painPoints:[],trends:[],hooks:{},hashtags:{low:[],medium:[],high:[]}};
+  return R.niches[niche];
+}
+
+/* ---------- edit market research & hooks (admin) ---------- */
+function openResearchEditor(){
+  const c = client(); if(!c) return;
+  const d = ensureNicheResearch(c.niche);
+  ui.openPost = "research-editor";
+  const comp = (d.competitors||[]).map(x=>[x.name,x.bioHook,x.format,x.frequency,(x.viralAngles||[]).join("; ")].join(" | ")).join("\n");
+  const pain = (d.painPoints||[]).map(g=>g.pillar+" | "+(g.items||[]).join("; ")).join("\n");
+  const hooks = Object.entries(d.hooks||{}).flatMap(([cat,items])=>items.map(h=>cat+" | "+h)).join("\n");
+  const tags = lvl => esc(((d.hashtags||{})[lvl]||[]).join(" "));
+  $("modal-root").innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">✎ Edit research & hooks</h2>
+    <button onclick="closeModal()">✕ Close</button></div>
+    <p class="muted small-text" style="margin:10px 0">Editing the <b>${esc(c.niche)}</b> niche — every client in this niche sees these updates. One item per line, using the formats shown.</p>
+    <div class="form-grid">
+      <label class="full">Research keywords (comma separated)<input id="re-keywords" value="${esc((d.research_keywords||[]).join(", "))}"></label>
+      <label class="full">Competitors — one per line: name | bio hook | winning format | frequency | viral angles (separated by ;)
+        <textarea id="re-competitors" style="min-height:110px">${esc(comp)}</textarea></label>
+      <label class="full">Pain points & FAQs — one pillar per line: Pillar | question; question; question
+        <textarea id="re-pain" style="min-height:90px">${esc(pain)}</textarea></label>
+      <label class="full">Weekly trends — one per line<textarea id="re-trends">${esc((d.trends||[]).join("\n"))}</textarea></label>
+      <label class="full">Hooks — one per line: Category | hook text<textarea id="re-hooks" style="min-height:130px">${esc(hooks)}</textarea></label>
+      <label>Low-competition hashtags<textarea id="re-tags-low">${tags("low")}</textarea></label>
+      <label>Medium-competition hashtags<textarea id="re-tags-medium">${tags("medium")}</textarea></label>
+      <label>High-competition hashtags<textarea id="re-tags-high">${tags("high")}</textarea></label>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" onclick="saveResearchEditor()">Save research & hooks</button>
+      <button onclick="closeModal()">Cancel</button>
+    </div></div></div>`;
+}
+function saveResearchEditor(){
+  const c = client(); const d = ensureNicheResearch(c.niche);
+  const lines = id => $(id).value.split("\n").map(s=>s.trim()).filter(Boolean);
+  d.research_keywords = $("re-keywords").value.split(",").map(s=>s.trim()).filter(Boolean);
+  d.competitors = lines("re-competitors").map(line=>{
+    const [name,bioHook,format,frequency,angles] = line.split("|").map(s=>(s||"").trim());
+    return {name:name||"",bioHook:bioHook||"",format:format||"",frequency:frequency||"",
+      viralAngles:(angles||"").split(";").map(s=>s.trim()).filter(Boolean)};});
+  d.painPoints = lines("re-pain").map(line=>{
+    const [pillar,items] = line.split("|").map(s=>(s||"").trim());
+    return {pillar:pillar||"",items:(items||"").split(";").map(s=>s.trim()).filter(Boolean)};});
+  d.trends = lines("re-trends");
+  d.hooks = {};
+  lines("re-hooks").forEach(line=>{
+    const i = line.indexOf("|"); if(i<0) return;
+    const cat = line.slice(0,i).trim(), hook = line.slice(i+1).trim();
+    if(cat && hook){ d.hooks[cat] = d.hooks[cat]||[]; d.hooks[cat].push(hook); }});
+  const tagList = id => $(id).value.split(/[\s,]+/).map(s=>s.trim()).filter(Boolean)
+    .map(s=>s.startsWith("#")?s:"#"+s);
+  d.hashtags = {low:tagList("re-tags-low"), medium:tagList("re-tags-medium"), high:tagList("re-tags-high")};
+  S.research = R;
+  save(); closeModal(); render(); toast("Research & hooks saved ✓");
 }
 
 init();
