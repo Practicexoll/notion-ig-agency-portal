@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agency Portal — Instagram Grid, Research & Approvals</title>
-<script src="config.js?v=20261214-8"></script>
+<script src="config.js?v=20261214-9"></script>
 <style>
 :root{--bg:#f6f6f4;--surface:#fff;--surface2:#efefec;--text:#1c1c1a;--muted:#6b6b66;--border:#e3e3de;--accent:#6c4bd8;--accent-text:#fff;--red:#d92d20;--amber:#b54708;--green:#067647;--blue:#175cd3;--shadow:0 10px 30px rgba(0,0,0,.12);--radius:14px}
 [data-theme="dark"]{--bg:#191919;--surface:#242424;--surface2:#2e2e2e;--text:#f2f2f0;--muted:#a3a39d;--border:#3a3a3a;--accent:#8b6ff0;--shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -114,6 +114,7 @@ h1{font-size:24px;margin-bottom:4px} h2{font-size:18px;margin-bottom:10px} h3{fo
 .form-grid .full{grid-column:1/-1}
 @media(max-width:820px){.cal-cell{min-height:74px;padding:4px}.cal-chip{font-size:10px}.form-grid{grid-template-columns:1fr}}
 @media(max-width:820px){.sidebar{display:none}.sidebar.open{display:flex;position:fixed;z-index:70;box-shadow:var(--shadow)}.main{padding:14px 12px 50px}.tile .tile-title{font-size:11px;padding:7px}}
+.tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 </style>
 </head>
 <body>
@@ -374,7 +375,7 @@ function renderGrid(c){
   tickCountdown();
 }
 function tileHTML(c,p){
-  const grad = p.mediaUrl ? `url("${String(p.mediaUrl).replace(/["')]/g,"")}") center/cover` : `linear-gradient(140deg, ${(p.colors&&p.colors[0])||"#888"}, ${(p.colors&&p.colors[1])||"#444"})`;
+  const grad = p.mediaUrl && !isVideoUrl(p.mediaUrl) ? `url("${String(p.mediaUrl).replace(/["')]/g,"")}") center/cover` : `linear-gradient(140deg, ${(p.colors&&p.colors[0])||"#888"}, ${(p.colors&&p.colors[1])||"#444"})`;
   return `<button class="tile ${ui.aspect==="4:5"?"portrait":""}" style="background:${grad}"
     ${IS_ADMIN?`draggable="true" ondragstart="dragStart(event,'${p.id}')" ondragover="event.preventDefault()" ondrop="dropOn(event,'${p.id}')" ondragend="this.classList.remove('dragging')"`:""}
     onclick="openPost('${p.id}')">
@@ -383,6 +384,7 @@ function tileHTML(c,p){
       ${p.pinned?'<span class="tag">📌 Pinned</span>':""}
       ${p.feedback&&p.feedback.length?`<span class="tag">💬 ${p.feedback.length}</span>`:""}
     </span>
+    ${p.mediaUrl && isVideoUrl(p.mediaUrl) ? `<video src="${esc(p.mediaUrl)}" muted loop playsinline preload="metadata" onmouseover="this.play()" onmouseout="this.pause()"></video>` : ""}
     <span class="status-dot" title="${esc(p.status)}" style="background:${STATUS_COLORS[p.status]}"></span>
     <span class="tile-title">${esc(p.title)}</span></button>`;
 }
@@ -458,7 +460,9 @@ function openPost(postId){
    <div class="modal" role="dialog" aria-label="Post preview">
     <div class="row" style="justify-content:space-between"><b>${esc(c.handle)}</b>
       <button onclick="closeModal()">✕ Close</button></div>
-    <div class="modal-media" style="background:${grad}">${esc(p.title)}</div>
+    ${p.mediaUrl && isVideoUrl(p.mediaUrl)
+      ? `<video src="${esc(p.mediaUrl)}" controls playsinline style="width:100%;max-height:420px;border-radius:14px;background:#000"></video>`
+      : `<div class="modal-media" style="background:${grad}">${esc(p.title)}</div>`}
     <div class="row"><span class="badge">${esc(p.format)}</span>
       <span class="badge" style="color:${STATUS_COLORS[p.status]}">● ${esc(p.status)}</span>
       <span class="muted small-text">Planned: ${esc(p.date)}</span>
@@ -715,7 +719,16 @@ function openPostEditor(postId, dateIso, clientId){
       <label>Time<input type="time" id="ed-time" value="${v("time","09:00")}"></label>
       <label>Status<select id="ed-status">${STATUSES.map(s=>`<option ${p&&p.status===s?"selected":""}>${s}</option>`).join("")}</select></label>
       <label>Content pillar<input id="ed-pillar" value="${v("pillar")}" placeholder="e.g. Education, Social proof, Offer"></label>
-      <label class="full">Photo / video link (optional)<input id="ed-media" value="${v("mediaUrl")}" placeholder="Paste an image link — it will show on the grid tile"></label>
+      <label class="full">Photo / video
+        <span class="row" style="margin:6px 0">
+          <label class="badge" style="cursor:pointer;padding:8px 14px">📷 Upload photo or video
+            <input type="file" accept="image/*,video/*" style="display:none" onchange="uploadMediaFile(this)"></label>
+          <span class="muted small-text" id="ed-media-status">or paste a link below · max 50 MB</span>
+        </span>
+        <input id="ed-media" value="${v("mediaUrl")}" placeholder="Paste a photo/video link — it will show on the grid tile"
+          oninput="document.getElementById('ed-media-preview').innerHTML=mediaPreviewHTML(this.value)">
+        <span id="ed-media-preview" style="display:block;margin-top:8px">${p&&p.mediaUrl?mediaPreviewHTML(p.mediaUrl):""}</span>
+      </label>
       <label class="full">Notes for you / the client<textarea id="ed-notes" placeholder="Shoot notes, Canva link, approval notes…">${v("notes")}</textarea></label>
       <label class="row" style="gap:6px"><input type="checkbox" id="ed-pinned" style="width:auto" ${p&&p.pinned?"checked":""}> Pinned post</label>
     </div>
@@ -1141,6 +1154,46 @@ async function requestClaudeResearch(){
   save();
   toast("Request sent — Muse will pick it up within ~30 minutes 🤖");
   render();
+}
+
+/* ---------- photo / video uploads (Supabase Storage) ---------- */
+function isVideoUrl(u){ return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(u||"")); }
+function mediaPreviewHTML(url){
+  if(!url) return "";
+  return isVideoUrl(url)
+    ? `<video src="${esc(url)}" controls playsinline style="width:100%;max-height:260px;border-radius:12px;background:#000"></video>`
+    : `<img src="${esc(url)}" alt="" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px">`;
+}
+async function uploadMediaFile(input){
+  const file = input.files && input.files[0]; if(!file) return;
+  const status = $("ed-media-status");
+  if(!BACKEND_ON){ status.textContent = "Uploads need the shared backend connected."; return; }
+  if(!SESSION){ status.textContent = "Log in as admin first, then upload."; return; }
+  if(!/^(image|video)\//.test(file.type)){ status.textContent = "Please choose a photo or video file."; return; }
+  if(file.size > 50*1024*1024){ status.textContent = "That file is over 50 MB — please compress it or use a link instead."; return; }
+  const clientId = $("ed-client") ? $("ed-client").value : "general";
+  const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g,"");
+  const path = clientId + "/" + Date.now() + "-" + Math.random().toString(36).slice(2,8) + "." + ext;
+  status.textContent = "Uploading " + file.name + " (" + (file.size/1048576).toFixed(1) + " MB)…";
+  try{
+    const base = CFG.supabaseUrl.replace(/\/$/,"");
+    const r = await fetch(base + "/storage/v1/object/media/" + path, {
+      method:"POST",
+      headers:{apikey:CFG.supabaseKey, Authorization:"Bearer " + SESSION.access_token,
+        "Content-Type":file.type, "x-upsert":"true"},
+      body:file});
+    if(!r.ok){
+      const msg = await r.text();
+      throw new Error(/bucket/i.test(msg) ? "media bucket missing — run supabase-media-storage.sql in Supabase first" : msg.slice(0,160));
+    }
+    const publicUrl = base + "/storage/v1/object/public/media/" + path;
+    $("ed-media").value = publicUrl;
+    $("ed-media-preview").innerHTML = mediaPreviewHTML(publicUrl);
+    if(isVideoUrl(publicUrl) && $("ed-format")) $("ed-format").value = "Reel";
+    status.textContent = "Uploaded ✓ — remember to Save the post.";
+    toast("Media uploaded ✓");
+  }catch(e){ status.textContent = "Upload failed: " + e.message; }
+  input.value = "";
 }
 
 init();
