@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agency Portal — Instagram Grid, Research & Approvals</title>
-<script src="config.js?v=20261214-9"></script>
+<script src="config.js?v=20261214-10"></script>
 <style>
 :root{--bg:#f6f6f4;--surface:#fff;--surface2:#efefec;--text:#1c1c1a;--muted:#6b6b66;--border:#e3e3de;--accent:#6c4bd8;--accent-text:#fff;--red:#d92d20;--amber:#b54708;--green:#067647;--blue:#175cd3;--shadow:0 10px 30px rgba(0,0,0,.12);--radius:14px}
 [data-theme="dark"]{--bg:#191919;--surface:#242424;--surface2:#2e2e2e;--text:#f2f2f0;--muted:#a3a39d;--border:#3a3a3a;--accent:#8b6ff0;--shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -719,16 +719,16 @@ function openPostEditor(postId, dateIso, clientId){
       <label>Time<input type="time" id="ed-time" value="${v("time","09:00")}"></label>
       <label>Status<select id="ed-status">${STATUSES.map(s=>`<option ${p&&p.status===s?"selected":""}>${s}</option>`).join("")}</select></label>
       <label>Content pillar<input id="ed-pillar" value="${v("pillar")}" placeholder="e.g. Education, Social proof, Offer"></label>
-      <label class="full">Photo / video
+      <div class="full"><b>Photo / video</b>
         <span class="row" style="margin:6px 0">
           <label class="badge" style="cursor:pointer;padding:8px 14px">📷 Upload photo or video
             <input type="file" accept="image/*,video/*" style="display:none" onchange="uploadMediaFile(this)"></label>
-          <span class="muted small-text" id="ed-media-status">or paste a link below · max 50 MB</span>
+          <span class="muted small-text" id="ed-media-status">uploads save automatically · or paste a link below · max 50 MB</span>
         </span>
         <input id="ed-media" value="${v("mediaUrl")}" placeholder="Paste a photo/video link — it will show on the grid tile"
           oninput="document.getElementById('ed-media-preview').innerHTML=mediaPreviewHTML(this.value)">
         <span id="ed-media-preview" style="display:block;margin-top:8px">${p&&p.mediaUrl?mediaPreviewHTML(p.mediaUrl):""}</span>
-      </label>
+      </div>
       <label class="full">Notes for you / the client<textarea id="ed-notes" placeholder="Shoot notes, Canva link, approval notes…">${v("notes")}</textarea></label>
       <label class="row" style="gap:6px"><input type="checkbox" id="ed-pinned" style="width:auto" ${p&&p.pinned?"checked":""}> Pinned post</label>
     </div>
@@ -741,7 +741,7 @@ function openPostEditor(postId, dateIso, clientId){
     <p class="small-text muted" style="margin-top:10px">Saving updates the calendar, grid preview and client approval view at once${BACKEND_ON?" — and syncs to every device":" (demo mode: this browser only)"}.</p>
   </div></div>`;
 }
-function savePostEditor(){
+function savePostEditor(opts){ opts = opts || {};
   const title = $("ed-title").value.trim(); if(!title){ toast("Give the post a title first"); return; }
   const target = S.clients.find(x=>x.id===$("ed-client").value) || client();
   const source = S.clients.find(x=>x.id===ui.editClientId);
@@ -753,9 +753,11 @@ function savePostEditor(){
     date:$("ed-date").value, time:$("ed-time").value, status:$("ed-status").value,
     pillar:$("ed-pillar").value.trim(), mediaUrl:$("ed-media").value.trim(),
     notes:$("ed-notes").value.trim(), pinned:$("ed-pinned").checked});
-  ui.clientId = target.id;
+  ui.clientId = target.id; ui.editClientId = target.id; ui.editPostId = p.id;
   if(p.date) ui.calCursor = p.date.slice(0,7);
-  save(); closeModal(); render(); toast("Post saved ✓");
+  save();
+  if(opts.keepOpen){ render(); return p; }
+  closeModal(); render(); toast("Post saved ✓");
 }
 function duplicatePost(){
   const c = S.clients.find(x=>x.id===ui.editClientId) || client();
@@ -1190,8 +1192,14 @@ async function uploadMediaFile(input){
     $("ed-media").value = publicUrl;
     $("ed-media-preview").innerHTML = mediaPreviewHTML(publicUrl);
     if(isVideoUrl(publicUrl) && $("ed-format")) $("ed-format").value = "Reel";
-    status.textContent = "Uploaded ✓ — remember to Save the post.";
-    toast("Media uploaded ✓");
+    if($("ed-title") && $("ed-title").value.trim()){
+      savePostEditor({keepOpen:true});
+      const s2 = $("ed-media-status"); if(s2) s2.textContent = "Uploaded and saved ✓ — this photo is now on the post.";
+      toast("Photo uploaded and post saved ✓");
+    } else {
+      status.textContent = "Uploaded ✓ — give the post a title above, then tap Add post.";
+      toast("Media uploaded ✓");
+    }
   }catch(e){ status.textContent = "Upload failed: " + e.message; }
   input.value = "";
 }
