@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agency Portal — Instagram Grid, Research & Approvals</title>
-<script src="config.js?v=20261214-5"></script>
+<script src="config.js?v=20261214-6"></script>
 <style>
 :root{--bg:#f6f6f4;--surface:#fff;--surface2:#efefec;--text:#1c1c1a;--muted:#6b6b66;--border:#e3e3de;--accent:#6c4bd8;--accent-text:#fff;--red:#d92d20;--amber:#b54708;--green:#067647;--blue:#175cd3;--shadow:0 10px 30px rgba(0,0,0,.12);--radius:14px}
 [data-theme="dark"]{--bg:#191919;--surface:#242424;--surface2:#2e2e2e;--text:#f2f2f0;--muted:#a3a39d;--border:#3a3a3a;--accent:#8b6ff0;--shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -416,9 +416,10 @@ function tickCountdown(){
 
 function renderResearch(c){
   const d = nicheData(c);
-  if(!d){ $("app").innerHTML = `<div class="card"><h1>Market Research — ${esc(c.niche)}</h1>
+  if(!d){ $("app").innerHTML = clientResearchHTML(c) + `<div class="card"><h1>Market Research — ${esc(c.niche)}</h1>
     <p class="muted">No research saved for this niche yet. The weekly research task will fill this in, or switch back to a niche with research.</p></div>`; return; }
   $("app").innerHTML = `
+    ${clientResearchHTML(c)}
     <div class="row" style="justify-content:space-between"><h1>Market Research</h1>${IS_ADMIN?`<button class="primary" onclick="openResearchEditor()">✎ Edit research & hooks</button>`:""}</div><p class="muted" style="margin-bottom:16px">${esc(c.name)} · niche: <b>${esc(c.niche)}</b> · keywords: ${esc((d.research_keywords||[]).join(", "))}</p>
     <h2>Competitor snapshots</h2>
     <div class="grid2" style="margin-bottom:16px">${(d.competitors||[]).map(x=>`<div class="card" style="margin:0">
@@ -617,7 +618,7 @@ function addClient(){
     bio:"New client — add a bio.", followers:"0", following:0, postCount:0,
     audience:{demographic:"To fill in",desire:"To fill in",objection:"To fill in",voice:"To fill in"},
     launch:{title:"First launch", targetISO:new Date(Date.now()+7*864e5).toISOString(), originalDurationHours:168, paused:false, pausedRemainingMs:null, assetsReady:0, assetsTotal:5},
-    posts:[]});
+    posts:[], competitorStudy:[], sourceFeed:[]});
   save(); closeModal(); goClient(id); copyText(clientLink(id), "Client created — locked link copied");
 }
 function deleteClient(){
@@ -1015,6 +1016,96 @@ async function regenerateShareToken(clientId){
   const ok = await ensureShareToken(c, true);
   closeModal(); openShareClient(c.id);
   if(ok) toast("New private link created — old link revoked");
+}
+
+/* ---------- per-client competitor study + sourced pain-point feed ---------- */
+function sourceBadge(s){
+  const key = String(s||"Web").toLowerCase();
+  const icon = key.includes("reddit") ? "🟠" : key.includes("quora") ? "🔴" :
+    key.includes("facebook") ? "🔵" : key.includes("instagram") ? "🟣" :
+    key.includes("tiktok") ? "⚫" : key.includes("youtube") ? "▶️" : "🌐";
+  return `<span class="badge">${icon} ${esc(s||"Web")}</span>`;
+}
+function clientResearchHTML(c){
+  const comps = c.competitorStudy || [];
+  const feed = [...(c.sourceFeed||[])].sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));
+  const highlight = feed.find(x=>x.highlight) || feed[0];
+  return `
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">🏆 Competitor study — ${esc(c.name)}</h2>
+    ${IS_ADMIN?`<button class="small primary" onclick="openClientResearchEditor()">✎ Edit competitors & sources</button>`:""}</div>
+    ${comps.length ? `<div class="grid2" style="margin-top:12px">${comps.map(x=>`<div class="card" style="margin:0;background:var(--surface2)">
+      <b>${esc(x.name)}</b>
+      <p class="small-text" style="margin-top:6px">
+      ${x.profileUrl?`<a href="${esc(x.profileUrl)}" target="_blank" rel="noopener">Competitor profile ↗</a><br>`:""}
+      ${x.mostViewedPostUrl?`<a href="${esc(x.mostViewedPostUrl)}" target="_blank" rel="noopener">Most viewed post ↗</a>`:""}
+      ${x.mostViewedViews?` · <b>${esc(x.mostViewedViews)}</b> views`:""}${x.mostViewedDate?` · ${esc(x.mostViewedDate)}`:""}</p>
+      ${x.whyItWorked?`<p style="margin-top:8px"><b>Why it worked:</b> ${esc(x.whyItWorked)}</p>`:""}
+      ${x.notes?`<p class="muted small-text" style="margin-top:6px">${esc(x.notes)}</p>`:""}
+    </div>`).join("")}</div>`
+    : '<p class="muted" style="margin-top:10px">No competitor links yet. '+(IS_ADMIN?'Tap Edit to add competitor profiles and their most viewed posts.':'Your agency is researching competitors for you.')+'</p>'}
+  </div>
+  ${highlight?`<div class="card" style="border:2px solid var(--accent)">
+    <h2>⭐ Most suggested highlight</h2>
+    <p style="font-size:17px"><b>${esc(highlight.question)}</b></p>
+    <p class="row" style="margin-top:8px">${sourceBadge(highlight.source)}
+      ${highlight.date?`<span class="muted small-text">${esc(highlight.date)}</span>`:""}
+      ${highlight.engagement?`<span class="badge">${esc(highlight.engagement)}</span>`:""}
+      ${highlight.url?`<a href="${esc(highlight.url)}" target="_blank" rel="noopener">View source ↗</a>`:""}</p>
+    ${highlight.summary?`<p style="margin-top:8px">${esc(highlight.summary)}</p>`:""}
+    <p class="muted small-text" style="margin-top:8px">Suggested content angle: answer this question directly in your next post — it is the strongest signal in the feed below.</p>
+  </div>`:""}
+  <div class="card">
+    <h2>💬 Real questions & pain points — sourced feed</h2>
+    <p class="muted small-text" style="margin-bottom:12px">From Reddit, Quora, Facebook and the wider web, refreshed by scheduled research. Every item links to its source.</p>
+    ${feed.length ? feed.map(x=>`<div class="copy-item"><span>
+      <b>${esc(x.question)}</b><br>
+      <span class="row" style="margin-top:5px">${sourceBadge(x.source)}
+      ${x.date?`<span class="muted small-text">${esc(x.date)}</span>`:""}
+      ${x.engagement?`<span class="badge">${esc(x.engagement)}</span>`:""}
+      ${x.highlight?'<span class="badge">⭐ Highlight</span>':""}</span>
+      ${x.summary?`<br><span class="muted small-text">${esc(x.summary)}</span>`:""}</span>
+      ${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener"><button class="small">Open ↗</button></a>`:""}
+    </div>`).join("")
+    : '<p class="muted">No sourced questions yet. '+(IS_ADMIN?'Add them with Edit, or ask Muse to run a research refresh for this client.':'Your agency will add fresh research here.')+'</p>'}
+  </div>`;
+}
+function openClientResearchEditor(){
+  const c = client(); if(!c) return;
+  ui.openPost = "client-research-editor";
+  const comps = (c.competitorStudy||[]).map(x=>[x.name,x.profileUrl,x.mostViewedPostUrl,x.mostViewedViews,x.mostViewedDate,x.whyItWorked,x.notes].join(" | ")).join("\n");
+  const feed = (c.sourceFeed||[]).map(x=>[x.source,x.question,x.url,x.date,x.engagement,x.score,x.summary,x.highlight?"highlight":""].join(" | ")).join("\n");
+  $("modal-root").innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">✎ Competitors & sources — ${esc(c.name)}</h2>
+    <button onclick="closeModal()">✕ Close</button></div>
+    <div class="form-grid" style="margin-top:14px">
+      <label class="full">Competitors — one per line:<br>
+      <span class="muted small-text">Name | profile link | most viewed post link | views | post date | why it worked | study notes</span>
+      <textarea id="cr-competitors" style="min-height:120px" placeholder="Sweet Rival Co | https://instagram.com/sweetrival | https://instagram.com/reel/abc | 1.2M | 2026-12-01 | Hook in first 2 seconds | Posts daily at 7pm">${esc(comps)}</textarea></label>
+      <label class="full">Sourced questions & pain points — one per line:<br>
+      <span class="muted small-text">Source | question | link | date | engagement | score 1-100 | summary | highlight (optional, marks the ⭐ most suggested)</span>
+      <textarea id="cr-feed" style="min-height:150px" placeholder="Reddit | Where can I order a custom birthday cake that isn't dry? | https://reddit.com/... | 2026-12-12 | 340 upvotes | 92 | People keep asking for moist, not-too-sweet cakes | highlight">${esc(feed)}</textarea></label>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" onclick="saveClientResearchEditor()">Save competitor study & feed</button>
+      <button onclick="closeModal()">Cancel</button>
+    </div>
+    <p class="small-text muted" style="margin-top:10px">The highest score (or the one marked highlight) becomes the ⭐ Most suggested highlight. Muse's scheduled research can fill this in automatically — ask in chat to set that up.</p>
+  </div></div>`;
+}
+function saveClientResearchEditor(){
+  const c = client(); if(!c) return;
+  const lines = id => $(id).value.split("\n").map(s=>s.trim()).filter(Boolean);
+  c.competitorStudy = lines("cr-competitors").map(line=>{
+    const [name,profileUrl,mostViewedPostUrl,mostViewedViews,mostViewedDate,whyItWorked,notes] =
+      line.split("|").map(s=>(s||"").trim());
+    return {name,profileUrl,mostViewedPostUrl,mostViewedViews,mostViewedDate,whyItWorked,notes};});
+  c.sourceFeed = lines("cr-feed").map(line=>{
+    const parts = line.split("|").map(s=>(s||"").trim());
+    return {source:parts[0]||"Web",question:parts[1]||"",url:parts[2]||"",date:parts[3]||"",
+      engagement:parts[4]||"",score:Number(parts[5])||0,summary:parts[6]||"",
+      highlight:/highlight/i.test(parts[7]||"")};}).filter(x=>x.question);
+  save(); closeModal(); render(); toast("Competitor study & feed saved ✓");
 }
 
 init();
