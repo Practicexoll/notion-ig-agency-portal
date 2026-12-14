@@ -12,6 +12,11 @@ create table if not exists public.portal_state (
 
 alter table public.portal_state enable row level security;
 
+-- New Supabase projects no longer expose new public tables to the Data API
+-- automatically, so grant access explicitly (RLS policies below still apply).
+grant select, insert, update on table public.portal_state to anon, authenticated;
+grant select, insert, update, delete on table public.portal_state to service_role;
+
 -- Demo-grade access: anyone with the public anon key can read/write the
 -- shared state. This is fine for testing with sample data. Before using
 -- real client data, add Supabase Auth for the admin and per-client access

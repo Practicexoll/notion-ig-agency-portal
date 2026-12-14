@@ -27,11 +27,13 @@ This is the part only you can do, because it needs your account:
    (any name, e.g. `agency-portal`). Wait for it to finish setting up.
 2. In the left menu open **SQL Editor**, paste in everything from
    `supabase-setup.sql`, and click **Run**.
-3. Open **Project Settings → API**. Copy the **Project URL** and the
-   **anon public** key.
+3. Open **Settings → API Keys** (or the project's **Connect** dialog).
+   Copy the **Project URL** and the **publishable key** — it starts
+   with `sb_publishable_`. New projects no longer show an "anon" key;
+   the publishable key is its replacement.
 4. Paste both into `config.js` (or send them to Muse and it will).
-   The anon key is meant to be public in a web page — never paste the
-   `service_role` key anywhere.
+   The publishable key is meant to be public in a web page — never
+   paste a **secret key** (`sb_secret_...`) anywhere in this app.
 5. Reload the portal. The top bar should turn green:
    "Shared backend live". Approve a post in client view on your phone
    and watch the notification appear in admin view.
@@ -43,12 +45,10 @@ step: admin login (Supabase Auth) + a private access token per client.
 
 ## 3. Publish it so Notion can embed it
 
-GitHub Pages is the plan. Muse needs GitHub connected first (link in
-chat). After that Muse will create the `notion-ig-agency-portal` repo,
-push these files, switch on Pages, and give you:
+This portal is already published on GitHub Pages:
 
-- Admin: `https://<you>.github.io/notion-ig-agency-portal/?role=admin`
-- Per client: `https://<you>.github.io/notion-ig-agency-portal/?client=<id>`
+- Admin: `https://practicexoll.github.io/notion-ig-agency-portal/?role=admin`
+- Per client: `https://practicexoll.github.io/notion-ig-agency-portal/?client=<id>`
 
 In Notion, type `/embed`, paste the link, and the portal runs inside
 the page. Note: free GitHub Pages sites are public, so keep sample data
@@ -73,5 +73,5 @@ accounts to use, and Muse will set both schedules up.
 - `index.html` — the whole app (design + logic in one file)
 - `clients.json` — 3 sample clients, 21 posts, launches, notifications
 - `research.json` — research + hooks for 4 niches
-- `config.js` — your Supabase URL + anon key go here
+- `config.js` — your Supabase URL + publishable key go here
 - `supabase-setup.sql` — one-paste database setup
