@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agency Portal — Instagram Grid, Research & Approvals</title>
-<script src="config.js?v=20261214-11"></script>
+<script src="config.js?v=20261215-1"></script>
 <style>
 :root{--bg:#f6f6f4;--surface:#fff;--surface2:#efefec;--text:#1c1c1a;--muted:#6b6b66;--border:#e3e3de;--accent:#6c4bd8;--accent-text:#fff;--red:#d92d20;--amber:#b54708;--green:#067647;--blue:#175cd3;--shadow:0 10px 30px rgba(0,0,0,.12);--radius:14px}
 [data-theme="dark"]{--bg:#191919;--surface:#242424;--surface2:#2e2e2e;--text:#f2f2f0;--muted:#a3a39d;--border:#3a3a3a;--accent:#8b6ff0;--shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -117,6 +117,12 @@ h1{font-size:24px;margin-bottom:4px} h2{font-size:18px;margin-bottom:10px} h3{fo
 .tile video,.tile img.tile-media{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tile .tags,.tile .status-dot,.tile .tile-title{position:relative;z-index:2}
 .tile .tags,.tile .status-dot{position:absolute}
+.cd-boxes{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.cd-box{background:rgba(255,255,255,.18);border-radius:12px;padding:8px 14px;text-align:center;min-width:74px}
+.cd-box span{display:block;font-size:26px;font-weight:800;line-height:1.1}
+.cd-box small{opacity:.9}
+.cd-progress{height:10px;background:rgba(255,255,255,.25);border-radius:99px;margin-top:6px;overflow:hidden}
+.cd-progress>div{height:100%;background:#fff;border-radius:99px}
 </style>
 </head>
 <body>
@@ -363,6 +369,7 @@ function renderGrid(c){
       <div><b>${esc(c.followers)}</b><span>followers</span></div>
       <div><b>${c.following ?? "—"}</b><span>following</span></div></div>
     </div>
+    ${socialChipsHTML(c)}
     <div class="row" style="margin:16px 0 10px">
       <div class="chips">${filters.map(f=>`<button class="chip ${ui.filter===f?"active":""}" onclick="setFilter('${f}')">${f}</button>`).join("")}</div>
       <div class="spacer"></div>
@@ -382,7 +389,8 @@ function tileHTML(c,p){
     ${IS_ADMIN?`draggable="true" ondragstart="dragStart(event,'${p.id}')" ondragover="event.preventDefault()" ondrop="dropOn(event,'${p.id}')" ondragend="this.classList.remove('dragging')"`:""}
     onclick="openPost('${p.id}')">
     <span class="tags">
-      ${p.format==="Reel"?'<span class="tag">▶ Reel</span>':p.format==="Carousel"?'<span class="tag">▦ Carousel</span>':""}
+      ${platformTag(p)}
+      ${p.format==="Reel"?'<span class="tag">▶ Reel</span>':p.format==="Carousel"?'<span class="tag">▦ Carousel</span>':p.format&&p.format!=="Photo"?`<span class="tag">${esc(p.format)}</span>`:""}
       ${p.pinned?'<span class="tag">📌 Pinned</span>':""}
       ${p.feedback&&p.feedback.length?`<span class="tag">💬 ${p.feedback.length}</span>`:""}
     </span>
@@ -393,31 +401,55 @@ function tileHTML(c,p){
 }
 function countdownHTML(c){
   const l = c.launch;
+  const when = new Date(l.targetISO);
+  const whenText = isNaN(when) ? "" : when.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"})
+    + " at " + when.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+  const ready = Number(l.assetsReady)||0, total = Number(l.assetsTotal)||0;
+  const pct = total ? Math.min(100, Math.round(ready/total*100)) : 0;
+  const nextPost = (c.posts||[]).filter(p=>p.date && p.status!=="Published")
+    .sort((a,b)=>a.date.localeCompare(b.date))[0];
   return `<section class="countdown" id="countdown-banner">
-    <div class="row" style="justify-content:space-between"><b>🚀 ${esc(l.title)}</b>
-    <span class="badge" style="background:rgba(255,255,255,.2);color:#fff;border:none">${l.assetsReady}/${l.assetsTotal} Launch Posts Scheduled</span></div>
-    <div class="cd-time" id="cd-time">-- : -- : -- : --</div>
-    <div class="small-text" id="cd-label">DD : HH : MM : SS until launch</div>
+    <div class="row" style="justify-content:space-between">
+      <b style="font-size:19px">🚀 Launching: ${esc(l.title)}</b>
+      ${IS_ADMIN?`<button class="small" onclick="openClientEditor('${c.id}')">✎ Edit launch</button>`:""}
+    </div>
+    ${l.description?`<p style="margin-top:6px;opacity:.95">What happens: ${esc(l.description)}</p>`:""}
+    <p style="margin-top:6px">📅 <b>${esc(whenText)}</b> <span id="cd-plain" style="opacity:.95"></span></p>
+    <div class="cd-boxes">
+      <div class="cd-box"><span id="cd-d">--</span><small>days</small></div>
+      <div class="cd-box"><span id="cd-h">--</span><small>hours</small></div>
+      <div class="cd-box"><span id="cd-m">--</span><small>minutes</small></div>
+      <div class="cd-box"><span id="cd-s">--</span><small>seconds</small></div>
+    </div>
+    ${total?`<p style="margin-top:10px">Launch posts ready: <b>${ready} of ${total}</b>${ready<total?` — ${total-ready} still to finish`:" — all ready 🎉"}</p>
+    <div class="cd-progress"><div style="width:${pct}%"></div></div>`:""}
+    ${nextPost?`<p class="small-text" style="margin-top:8px;opacity:.92">Next post before launch: “${esc(nextPost.title)}” on ${esc(nextPost.date)} (${esc(nextPost.status)})</p>`:""}
     ${IS_ADMIN?`<div class="cd-controls">
-      <button onclick="adjustLaunch(1)">+1h</button><button onclick="adjustLaunch(24)">+1d</button>
-      <button onclick="adjustLaunch(168)">+7d</button><button onclick="restartLaunch()">↺ Restart</button>
-      <button onclick="togglePauseLaunch()">${l.paused?"▶ Resume":"⏸ Pause"}</button>
-      <input type="datetime-local" id="launch-picker">
-      <button onclick="pickLaunchDate()">Pick Date</button>
+      <button onclick="adjustLaunch(1)">+1 hour</button><button onclick="adjustLaunch(24)">+1 day</button>
+      <button onclick="adjustLaunch(168)">+1 week</button><button onclick="restartLaunch()">↺ Restart</button>
+      <button onclick="togglePauseLaunch()">${l.paused?"▶ Resume countdown":"⏸ Pause countdown"}</button>
+      <input type="datetime-local" id="launch-picker" aria-label="New launch date and time">
+      <button onclick="pickLaunchDate()">Set launch date</button>
     </div>`:""}
   </section>`;
 }
 function tickCountdown(){
-  const c = client(); const el = $("cd-time"); if(!c || !c.launch || !el) return;
+  const c = client(); if(!c || !c.launch || !$("cd-d")) return;
   const l = c.launch;
   let ms = l.paused && l.pausedRemainingMs != null ? l.pausedRemainingMs : new Date(l.targetISO) - Date.now();
   const banner = $("countdown-banner");
   if(banner){ banner.classList.toggle("red", ms < 72*36e5); banner.classList.toggle("amber", ms >= 72*36e5 && ms < 7*864e5); }
-  if(ms <= 0){ el.textContent = "00 : 00 : 00 : 00"; $("cd-label").textContent = "Launch time reached 🎉"; return; }
+  const plain = $("cd-plain");
+  if(ms <= 0){
+    ["cd-d","cd-h","cd-m","cd-s"].forEach(id=>{ if($(id)) $(id).textContent = "0"; });
+    if(plain) plain.textContent = "— launch time reached 🎉";
+    return;
+  }
   const d=Math.floor(ms/864e5), h=Math.floor(ms/36e5)%24, m=Math.floor(ms/6e4)%60, s=Math.floor(ms/1e3)%60;
-  const pad=n=>String(n).padStart(2,"0");
-  el.textContent = `${pad(d)} : ${pad(h)} : ${pad(m)} : ${pad(s)}`;
-  $("cd-label").textContent = (l.paused?"Paused — ":"") + "DD : HH : MM : SS until launch";
+  $("cd-d").textContent=d; $("cd-h").textContent=h; $("cd-m").textContent=m; $("cd-s").textContent=s;
+  if(plain) plain.textContent = (l.paused?"(paused) ":"") + "— that's in " +
+    (d? d + (d===1?" day, ":" days, ") : "") + h + (h===1?" hour":" hours") +
+    (d? "" : ", " + m + (m===1?" minute":" minutes")) + ".";
 }
 
 function renderResearch(c){
@@ -716,7 +748,8 @@ function openPostEditor(postId, dateIso, clientId){
     <button onclick="closeModal()">✕ Close</button></div>
     <div class="form-grid" style="margin-top:14px">
       <label>Client<select id="ed-client">${S.clients.map(x=>`<option value="${x.id}" ${x.id===c.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
-      <label>Format<select id="ed-format">${["Reel","Carousel","Photo"].map(f=>`<option ${p&&p.format===f?"selected":""}>${f}</option>`).join("")}</select></label>
+      <label>Platform<select id="ed-platform">${Object.keys(PLATFORMS).map(f=>`<option ${p&&(p.platform||"Instagram")===f?"selected":""}>${f}</option>`).join("")}</select></label>
+      <label>Format<select id="ed-format">${["Reel","Carousel","Photo","Video","Short","Live","Post","Story"].map(f=>`<option ${p&&p.format===f?"selected":""}>${f}</option>`).join("")}</select></label>
       <label class="full">Title / hook<input id="ed-title" value="${v("title")}" placeholder="e.g. 3 mistakes killing your reach"></label>
       <label class="full">Caption<textarea id="ed-caption" placeholder="Write the caption, hashtags included…">${v("caption")}</textarea></label>
       <label>Date<input type="date" id="ed-date" value="${v("date",dateIso||isoDate(new Date()))}"></label>
@@ -755,7 +788,7 @@ function savePostEditor(opts){ opts = opts || {};
     target.posts = target.posts||[]; target.posts.unshift(p); }
   Object.assign(p, {title, caption:$("ed-caption").value.trim(), format:$("ed-format").value,
     date:$("ed-date").value, time:$("ed-time").value, status:$("ed-status").value,
-    pillar:$("ed-pillar").value.trim(), mediaUrl:$("ed-media").value.trim(),
+    pillar:$("ed-pillar").value.trim(), platform:$("ed-platform").value, mediaUrl:$("ed-media").value.trim(),
     notes:$("ed-notes").value.trim(), pinned:$("ed-pinned").checked});
   ui.clientId = target.id; ui.editClientId = target.id; ui.editPostId = p.id;
   if(p.date) ui.calCursor = p.date.slice(0,7);
@@ -827,12 +860,24 @@ function openClientEditor(clientId){
       <label>Following<input id="ce-following" type="number" value="${esc(c.following??0)}"></label>
       <label>Post count<input id="ce-postcount" type="number" value="${esc(c.postCount??0)}"></label>
       <label>Avatar colour<input id="ce-color" type="color" value="${esc(c.avatarColor||"#6c4bd8")}"></label>
-      <label class="full">Brand colours (comma separated hex)<input id="ce-brand" value="${esc((c.brandColors||[]).join(", "))}"></label>
+      <div class="full"><b>Brand colours</b> <span class="muted small-text">(up to 12 slots)</span>
+        <span class="row" id="ce-brand-rows" style="margin-top:6px">
+        ${(c.brandColors&&c.brandColors.length?c.brandColors:["#6c4bd8"]).map(col=>`<span class="row ce-brand-row" style="gap:4px">
+          <input type="color" value="${esc(col)}" style="width:44px;height:36px;padding:2px">
+          <button type="button" class="small danger" onclick="this.parentElement.remove()" title="Remove colour">✕</button></span>`).join("")}
+        </span>
+        <button type="button" class="small" style="margin-top:6px" onclick="addBrandColorRow()">＋ Add colour slot</button>
+      </div>
+      <label>📸 Instagram handle<input id="ce-soc-instagram" value="${esc((c.socials||{}).instagram||c.handle||"")}" placeholder="@handle"></label>
+      <label>🔵 Facebook page<input id="ce-soc-facebook" value="${esc((c.socials||{}).facebook||"")}" placeholder="Page name or link"></label>
+      <label>🎵 TikTok handle<input id="ce-soc-tiktok" value="${esc((c.socials||{}).tiktok||"")}" placeholder="@handle"></label>
+      <label>▶️ YouTube channel<input id="ce-soc-youtube" value="${esc((c.socials||{}).youtube||"")}" placeholder="@channel or link"></label>
       <label>Target demographic<textarea id="ce-demo">${esc(a.demographic)}</textarea></label>
       <label>Core desire<textarea id="ce-desire">${esc(a.desire)}</textarea></label>
       <label>Biggest objection<textarea id="ce-objection">${esc(a.objection)}</textarea></label>
       <label>Brand voice<textarea id="ce-voice">${esc(a.voice)}</textarea></label>
-      <label>Launch title<input id="ce-launch-title" value="${esc(l.title||"")}"></label>
+      <label>What is launching? (title)<input id="ce-launch-title" value="${esc(l.title||"")}" placeholder="e.g. Christmas cake pre-orders open"></label>
+      <label class="full">What happens at launch?<textarea id="ce-launch-desc" placeholder="e.g. Pre-order menu goes live, first 20 orders get free delivery">${esc(l.description||"")}</textarea></label>
       <label>Launch date & time<input id="ce-launch-date" type="datetime-local" value="${esc(dt)}"></label>
       <label>Launch posts ready<input id="ce-ready" type="number" value="${esc(l.assetsReady??0)}"></label>
       <label>Launch posts total<input id="ce-total" type="number" value="${esc(l.assetsTotal??5)}"></label>
@@ -857,11 +902,15 @@ function saveClientEditor(){
   c.following = Number($("ce-following").value)||0;
   c.postCount = Number($("ce-postcount").value)||0;
   c.avatarColor = $("ce-color").value;
-  c.brandColors = $("ce-brand").value.split(",").map(s=>s.trim()).filter(Boolean);
+  c.brandColors = [...document.querySelectorAll(".ce-brand-row input[type=color]")].map(i=>i.value);
+  c.socials = {instagram:$("ce-soc-instagram").value.trim(), facebook:$("ce-soc-facebook").value.trim(),
+    tiktok:$("ce-soc-tiktok").value.trim(), youtube:$("ce-soc-youtube").value.trim()};
+  if(c.socials.instagram) c.handle = c.socials.instagram;
   c.audience = {demographic:$("ce-demo").value.trim(), desire:$("ce-desire").value.trim(),
     objection:$("ce-objection").value.trim(), voice:$("ce-voice").value.trim()};
   c.launch = c.launch || {paused:false,pausedRemainingMs:null,originalDurationHours:168};
   c.launch.title = $("ce-launch-title").value.trim() || "Launch";
+  c.launch.description = $("ce-launch-desc").value.trim();
   if($("ce-launch-date").value) c.launch.targetISO = new Date($("ce-launch-date").value).toISOString();
   c.launch.assetsReady = Number($("ce-ready").value)||0;
   c.launch.assetsTotal = Number($("ce-total").value)||0;
@@ -1206,6 +1255,35 @@ async function uploadMediaFile(input){
     }
   }catch(e){ status.textContent = "Upload failed: " + e.message; }
   input.value = "";
+}
+
+/* ---------- social platforms ---------- */
+const PLATFORMS = {
+  Instagram:{icon:"📸", url:h=>"https://instagram.com/"+String(h).replace(/^@/,"")},
+  Facebook:{icon:"🔵", url:h=>/^https?:/.test(h)?h:"https://facebook.com/"+String(h).replace(/^@/,"")},
+  TikTok:{icon:"🎵", url:h=>"https://tiktok.com/@"+String(h).replace(/^@/,"")},
+  YouTube:{icon:"▶️", url:h=>/^https?:/.test(h)?h:"https://youtube.com/@"+String(h).replace(/^@/,"")}
+};
+function socialChipsHTML(c){
+  const s = c.socials || {};
+  const entries = [["Instagram", s.instagram || c.handle],["Facebook",s.facebook],["TikTok",s.tiktok],["YouTube",s.youtube]]
+    .filter(([,h])=>h && String(h).trim());
+  if(!entries.length) return "";
+  return `<div class="row" style="margin-top:10px">${entries.map(([name,h])=>
+    `<a href="${esc(PLATFORMS[name].url(String(h).trim()))}" target="_blank" rel="noopener" style="text-decoration:none">
+      <span class="badge">${PLATFORMS[name].icon} ${name}: ${esc(h)}</span></a>`).join("")}</div>`;
+}
+function platformTag(p){
+  const name = p.platform || "Instagram";
+  return PLATFORMS[name] ? `<span class="tag">${PLATFORMS[name].icon} ${name}</span>` : "";
+}
+function addBrandColorRow(value){
+  const box = $("ce-brand-rows"); if(!box || box.children.length >= 12) return;
+  const row = document.createElement("span");
+  row.className = "row ce-brand-row"; row.style.gap = "4px";
+  row.innerHTML = `<input type="color" value="${value||"#6c4bd8"}" style="width:44px;height:36px;padding:2px">
+    <button type="button" class="small danger" onclick="this.parentElement.remove()" title="Remove colour">✕</button>`;
+  box.appendChild(row);
 }
 
 init();
