@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Agency Portal — Instagram Grid, Research & Approvals</title>
-<script src="config.js?v=20261215-2"></script>
+<script src="config.js?v=20261216-1"></script>
 <style>
 :root{--bg:#f6f6f4;--surface:#fff;--surface2:#efefec;--text:#1c1c1a;--muted:#6b6b66;--border:#e3e3de;--accent:#6c4bd8;--accent-text:#fff;--red:#d92d20;--amber:#b54708;--green:#067647;--blue:#175cd3;--shadow:0 10px 30px rgba(0,0,0,.12);--radius:14px}
 [data-theme="dark"]{--bg:#191919;--surface:#242424;--surface2:#2e2e2e;--text:#f2f2f0;--muted:#a3a39d;--border:#3a3a3a;--accent:#8b6ff0;--shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -722,7 +722,8 @@ function renderCalendar(){
       <h1>Content Calendar</h1>
       <p class="muted">${IS_ADMIN?(ui.calAll?"All clients":esc(client().name))+" · click a date to add a post, click a post to edit, drag a post to reschedule. The label on each post shows its platform."
         :"Your content calendar — every scheduled post, labelled by platform. Tap a post to preview and approve it."}</p></div>
-      ${IS_ADMIN?`<button class="primary" onclick="openPostEditor(null,'${todayIso}')">＋ New Post</button>`:""}</div>
+      ${IS_ADMIN?`<span class="row"><button onclick="importHeidiChristmasPack()">🎄 Add Heidi Christmas pack</button>
+      <button class="primary" onclick="openPostEditor(null,'${todayIso}')">＋ New Post</button></span>`:""}</div>
     ${notificationBarHTML(client())}
     <div class="card" style="margin-top:14px">
       <div class="row" style="justify-content:space-between;margin-bottom:12px">
@@ -1355,6 +1356,47 @@ async function sendNote(){
   save(); render(); toast("Note saved — "+c.name+" will see it in their portal 💬");
 }
 function setPlatformView(name){ ui.platformView = name; render(); }
+
+/* ---------- Heidi Christmas content pack import ---------- */
+function importHeidiChristmasPack(){
+  const c = S.clients.find(x=>x.id==="heidis-treats-and-sweets") || client();
+  if(!c) return;
+  const pack = [
+    {date:"2026-12-17", time:"09:00", platform:"Instagram", format:"Reel",
+     title:"Christmas cake orders are open — here's exactly what they cost",
+     caption:"No guessing, no “DM for price” 🎂 Our Christmas cakes start at [₱___], and every size and flavour is listed in the next slide. Orders close [cut-off date] so we can bake everything fresh. Tap the link in bio / send us a message to reserve your slot.",
+     notes:"Show: Heidi decorating / boxing a cake, price appearing on screen. Why: pricing transparency was the strongest post in her research feed. Needs: starting price + cut-off date."},
+    {date:"2026-12-19", time:"09:00", platform:"Instagram", format:"Carousel",
+     title:"The Christmas menu, all in one place",
+     caption:"Save this one 📌 Everything we're baking for Christmas, what it costs, and how to order — all in one post. Slots are limited because everything is made to order. Orders close [cut-off date].",
+     notes:"Slides: 1) Menu cover 2) Cakes + sizes + prices 3) Treats / gift boxes 4) How to order + cut-off date 5) Pickup / delivery details. Needs: menu, prices, cut-off, pickup/delivery."},
+    {date:"2026-12-21", time:"09:00", platform:"TikTok", format:"Video",
+     title:"How far ahead do you actually need to order a custom cake?",
+     caption:"The honest answer, so nobody misses out 🎄 For Christmas, please order by [cut-off date] — after that we can't promise a slot.",
+     notes:"Show: quick talking-to-camera or hands-only decorating, text on screen: “Custom cakes: [__] days ahead. Christmas week: order by [cut-off].” Same video can also go to Instagram Reels. Needs: lead time + cut-off."},
+    {date:"2026-12-23", time:"09:00", platform:"Facebook", format:"Post",
+     title:"Last call — Christmas orders closing",
+     caption:"Final reminder for Christmas orders — we close the list on [cut-off date] so every cake gets proper time. Message us here to reserve yours.",
+     notes:"Also post as Instagram Story: “Last call 🎂 Christmas orders close [today/tomorrow]. [__] slots left.” Needs: cut-off + slots left."},
+    {date:"2026-12-25", time:"09:00", platform:"Instagram", format:"Photo",
+     title:"Merry Christmas from Heidis treats and sweets",
+     caption:"Merry Christmas from Heidis treats and sweets 🎄 Thank you to everyone who trusted us with your Christmas table this year.",
+     notes:"Show: a finished Christmas cake / Heidi's table."}
+  ];
+  c.posts = c.posts || [];
+  let added = 0;
+  pack.forEach((item,i)=>{
+    if(c.posts.some(p=>p.title===item.title && p.date===item.date)) return;
+    c.posts.unshift({id:"xmas-"+Date.now()+"-"+i, createdAt:new Date().toISOString(), feedback:[],
+      colors:(c.brandColors||["#b42318","#067647"]).slice(0,2), status:"Needs Approval",
+      pillar:"Christmas", mediaUrl:"", pinned:false, ...item});
+    added++;
+  });
+  ui.clientId = c.id; ui.calCursor = "2026-12";
+  save(); render();
+  toast(added ? added + " Christmas posts added to " + c.name + "'s calendar 🎄"
+              : "Christmas pack already on the calendar 🎄");
+}
 
 init();
 </script>
